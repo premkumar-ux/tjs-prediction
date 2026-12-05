@@ -5,6 +5,7 @@ from flask import Flask, render_template, request, jsonify, send_file
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_login import LoginManager
+from flask_caching import Cache
 from config import config
 from models import db
 
@@ -13,6 +14,7 @@ login_manager = LoginManager()
 login_manager.login_view = 'auth.login'
 login_manager.login_message = 'Please log in to access this page.'
 login_manager.login_message_category = 'info'
+cache = Cache()
 
 def create_app(config_name=None):
     if config_name is None:
@@ -24,6 +26,9 @@ def create_app(config_name=None):
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
+    
+    # Initialize cache
+    cache.init_app(app)
     
     setup_logging(app)
     register_routes(app)

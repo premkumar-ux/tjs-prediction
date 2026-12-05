@@ -92,6 +92,16 @@ def mark():
                     create_absent_notification(student, period, attendance_date)
         
         db.session.commit()
+        
+        # Invalidate related caches
+        cache = get_cache()
+        if cache:
+            for student in students:
+                cache.delete(f'student_attendance_stats_{student.id}')
+                cache.delete(f'student_attendance_chart_{student.id}')
+            # Invalidate class summary cache
+            cache.delete_memoized(get_class_attendance_summary)
+        
         flash('Attendance marked successfully!', 'success')
         return redirect(url_for('attendance.index'))
     

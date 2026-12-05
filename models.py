@@ -148,15 +148,20 @@ class College(db.Model):
 
 class Student(db.Model):
     __tablename__ = 'students'
+    __table_args__ = (
+        db.Index('ix_student_dept_year_sec', 'department_id', 'year', 'section'),
+        db.Index('ix_student_degree', 'degree_id'),
+        db.Index('ix_student_active', 'is_active'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     register_number = db.Column(db.String(20), unique=True, nullable=False)
-    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=False)
-    degree_id = db.Column(db.Integer, db.ForeignKey('degrees.id'), nullable=False)
-    year = db.Column(db.Integer, nullable=False)
-    semester = db.Column(db.Integer, default=1)
-    section = db.Column(db.String(10), nullable=False)
+    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=False, index=True)
+    degree_id = db.Column(db.Integer, db.ForeignKey('degrees.id'), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    semester = db.Column(db.Integer, default=1, index=True)
+    section = db.Column(db.String(10), nullable=False, index=True)
     batch = db.Column(db.String(20))
     date_of_birth = db.Column(db.Date)
     gender = db.Column(db.String(10))
@@ -173,7 +178,7 @@ class Student(db.Model):
     admission_date = db.Column(db.Date)
     admission_type = db.Column(db.String(30))
     category = db.Column(db.String(20))
-    is_active = db.Column(db.Boolean, default=True)
+    is_active = db.Column(db.Boolean, default=True, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -186,11 +191,14 @@ class Student(db.Model):
 
 class Staff(db.Model):
     __tablename__ = 'staff'
+    __table_args__ = (
+        db.Index('ix_staff_dept_active', 'department_id', 'is_active'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     employee_id = db.Column(db.String(20), unique=True, nullable=False)
-    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=False)
+    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=False, index=True)
     designation = db.Column(db.String(50), nullable=False)
     qualification = db.Column(db.String(200))
     specialization = db.Column(db.String(200))
@@ -198,7 +206,7 @@ class Staff(db.Model):
     date_of_joining = db.Column(db.Date)
     employment_type = db.Column(db.String(20), default='permanent')
     salary_grade = db.Column(db.String(20))
-    is_active = db.Column(db.Boolean, default=True)
+    is_active = db.Column(db.Boolean, default=True, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -209,16 +217,20 @@ class Staff(db.Model):
 
 class Subject(db.Model):
     __tablename__ = 'subjects'
+    __table_args__ = (
+        db.Index('ix_subject_dept_year_sem', 'department_id', 'year', 'semester'),
+        db.Index('ix_subject_staff_active', 'staff_id', 'is_active'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
     code = db.Column(db.String(20), unique=True, nullable=False)
     name = db.Column(db.String(100), nullable=False)
-    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=False)
-    year = db.Column(db.Integer, nullable=False)
-    semester = db.Column(db.Integer, nullable=False)
+    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=False, index=True)
+    year = db.Column(db.Integer, nullable=False, index=True)
+    semester = db.Column(db.Integer, nullable=False, index=True)
     credits = db.Column(db.Integer, default=3)
-    staff_id = db.Column(db.Integer, db.ForeignKey('staff.id'))
-    is_active = db.Column(db.Boolean, default=True)
+    staff_id = db.Column(db.Integer, db.ForeignKey('staff.id'), index=True)
+    is_active = db.Column(db.Boolean, default=True, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     staff = db.relationship('Staff', backref='subjects')
@@ -231,14 +243,17 @@ class Subject(db.Model):
 
 class Period(db.Model):
     __tablename__ = 'periods'
+    __table_args__ = (
+        db.Index('ix_period_subject_section', 'subject_id', 'section'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
-    day = db.Column(db.String(15), nullable=False)
+    day = db.Column(db.String(15), nullable=False, index=True)
     period_number = db.Column(db.Integer, nullable=False)
     start_time = db.Column(db.Time, nullable=False)
     end_time = db.Column(db.Time, nullable=False)
-    subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False)
-    section = db.Column(db.String(10), nullable=False)
+    subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False, index=True)
+    section = db.Column(db.String(10), nullable=False, index=True)
     
     subject = db.relationship('Subject', foreign_keys=[subject_id])
     attendances = db.relationship('Attendance', backref='period', lazy=True)
@@ -248,34 +263,43 @@ class Period(db.Model):
 
 class Attendance(db.Model):
     __tablename__ = 'attendance'
+    __table_args__ = (
+        db.UniqueConstraint('student_id', 'period_id', 'date', name='unique_attendance'),
+        db.Index('ix_attendance_student_date', 'student_id', 'date'),
+        db.Index('ix_attendance_subject_date', 'subject_id', 'date'),
+        db.Index('ix_attendance_status', 'status'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
-    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
-    subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False)
-    period_id = db.Column(db.Integer, db.ForeignKey('periods.id'), nullable=False)
-    date = db.Column(db.Date, nullable=False, default=date.today)
-    status = db.Column(db.Enum(AttendanceStatus), nullable=False, default=AttendanceStatus.ABSENT)
+    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False, index=True)
+    period_id = db.Column(db.Integer, db.ForeignKey('periods.id'), nullable=False, index=True)
+    date = db.Column(db.Date, nullable=False, default=date.today, index=True)
+    status = db.Column(db.Enum(AttendanceStatus), nullable=False, default=AttendanceStatus.ABSENT, index=True)
     remarks = db.Column(db.Text)
     marked_by = db.Column(db.Integer, db.ForeignKey('staff.id'))
     marked_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
-    __table_args__ = (db.UniqueConstraint('student_id', 'period_id', 'date', name='unique_attendance'),)
     
     def __repr__(self):
         return f'<Attendance {self.student_id} - {self.status.value}>'
 
 class Assessment(db.Model):
     __tablename__ = 'assessments'
+    __table_args__ = (
+        db.Index('ix_assessment_student_date', 'student_id', 'exam_date'),
+        db.Index('ix_assessment_subject_date', 'subject_id', 'exam_date'),
+        db.Index('ix_assessment_result', 'result'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
-    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
-    subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False)
-    exam_type = db.Column(db.String(30), nullable=False)
+    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False, index=True)
+    subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False, index=True)
+    exam_type = db.Column(db.String(30), nullable=False, index=True)
     exam_name = db.Column(db.String(100), nullable=False)
     max_marks = db.Column(db.Integer, nullable=False)
     obtained_marks = db.Column(db.Integer, nullable=False)
-    result = db.Column(db.Enum(ExamResult), nullable=False)
-    exam_date = db.Column(db.Date, nullable=False)
+    result = db.Column(db.Enum(ExamResult), nullable=False, index=True)
+    exam_date = db.Column(db.Date, nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     created_by = db.Column(db.Integer, db.ForeignKey('staff.id'))
     
@@ -287,32 +311,41 @@ class Assessment(db.Model):
 
 class Notification(db.Model):
     __tablename__ = 'notifications'
+    __table_args__ = (
+        db.Index('ix_notification_user_read', 'user_id', 'is_read'),
+        db.Index('ix_notification_type', 'type'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
     title = db.Column(db.String(200), nullable=False)
     message = db.Column(db.Text, nullable=False)
-    type = db.Column(db.String(30), nullable=False)
-    is_read = db.Column(db.Boolean, default=False)
+    type = db.Column(db.String(30), nullable=False, index=True)
+    is_read = db.Column(db.Boolean, default=False, index=True)
     related_id = db.Column(db.Integer)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     
     def __repr__(self):
         return f'<Notification {self.title}>'
 
 class Complaint(db.Model):
     __tablename__ = 'complaints'
+    __table_args__ = (
+        db.Index('ix_complaint_user_status', 'user_id', 'status'),
+        db.Index('ix_complaint_assigned_status', 'assigned_to', 'status'),
+        db.Index('ix_complaint_category', 'category'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text, nullable=False)
-    category = db.Column(db.String(50), nullable=False)
-    status = db.Column(db.Enum(ComplaintStatus), default=ComplaintStatus.PENDING)
-    priority = db.Column(db.String(20), default='medium')
-    assigned_to = db.Column(db.Integer, db.ForeignKey('staff.id'))
+    category = db.Column(db.String(50), nullable=False, index=True)
+    status = db.Column(db.Enum(ComplaintStatus), default=ComplaintStatus.PENDING, index=True)
+    priority = db.Column(db.String(20), default='medium', index=True)
+    assigned_to = db.Column(db.Integer, db.ForeignKey('staff.id'), index=True)
     resolution = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     resolved_at = db.Column(db.DateTime)
     
@@ -338,19 +371,23 @@ class Report(db.Model):
 
 class Assignment(db.Model):
     __tablename__ = 'assignments'
+    __table_args__ = (
+        db.Index('ix_assignment_subject_due', 'subject_id', 'due_date'),
+        db.Index('ix_assignment_active_due', 'is_active', 'due_date'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
-    subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False)
+    subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False, index=True)
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text)
-    assignment_type = db.Column(db.String(30), default='homework')
+    assignment_type = db.Column(db.String(30), default='homework', index=True)
     max_marks = db.Column(db.Integer, default=100)
     weightage = db.Column(db.Float, default=1.0)
-    assigned_date = db.Column(db.Date, nullable=False, default=date.today)
-    due_date = db.Column(db.Date, nullable=False)
+    assigned_date = db.Column(db.Date, nullable=False, default=date.today, index=True)
+    due_date = db.Column(db.Date, nullable=False, index=True)
     allowed_file_types = db.Column(db.String(200), default='pdf,doc,docx,txt,zip')
     max_file_size_mb = db.Column(db.Integer, default=10)
-    is_active = db.Column(db.Boolean, default=True)
+    is_active = db.Column(db.Boolean, default=True, index=True)
     created_by = db.Column(db.Integer, db.ForeignKey('staff.id'))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -369,24 +406,27 @@ class Assignment(db.Model):
 
 class AssignmentSubmission(db.Model):
     __tablename__ = 'assignment_submissions'
+    __table_args__ = (
+        db.UniqueConstraint('assignment_id', 'student_id', name='unique_submission'),
+        db.Index('ix_submission_assignment_status', 'assignment_id', 'status'),
+        db.Index('ix_submission_student_status', 'student_id', 'status'),
+    )
     
     id = db.Column(db.Integer, primary_key=True)
-    assignment_id = db.Column(db.Integer, db.ForeignKey('assignments.id'), nullable=False)
-    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
-    student_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
-    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+    assignment_id = db.Column(db.Integer, db.ForeignKey('assignments.id'), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False, index=True)
+    student_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     file_path = db.Column(db.String(500))
     file_name = db.Column(db.String(200))
     file_size = db.Column(db.Integer)
     content = db.Column(db.Text)
-    status = db.Column(db.Enum(AssignmentStatus), default=AssignmentStatus.PENDING)
+    status = db.Column(db.Enum(AssignmentStatus), default=AssignmentStatus.PENDING, index=True)
     obtained_marks = db.Column(db.Float)
     graded_by = db.Column(db.Integer, db.ForeignKey('staff.id'))
     graded_at = db.Column(db.DateTime)
     feedback = db.Column(db.Text)
-    is_late = db.Column(db.Boolean, default=False)
-    
-    __table_args__ = (db.UniqueConstraint('assignment_id', 'student_id', name='unique_submission'),)
+    is_late = db.Column(db.Boolean, default=False, index=True)
     
     def __repr__(self):
         return f'<AssignmentSubmission {self.assignment_id} - {self.student_id}>'

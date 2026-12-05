@@ -1,10 +1,21 @@
 from flask import Blueprint, render_template, request, redirect, url_for
 from flask_login import login_required, current_user
+from flask_caching import Cache
 from models import db, Student, Attendance, Assessment, Subject, Notification, Complaint, AttendanceStatus, ExamResult
 from datetime import date, datetime, timedelta
 from sqlalchemy import func
 
 dashboard_bp = Blueprint('dashboard', __name__)
+
+# Cache instance will be initialized in app factory
+cache = None
+
+def get_cache():
+    global cache
+    if cache is None:
+        from flask import current_app
+        cache = current_app.extensions.get('cache')
+    return cache
 
 @dashboard_bp.route('/')
 @login_required
@@ -116,20 +127,37 @@ def staff_dashboard():
                          class_attendance=class_attendance)
 
 def get_student_attendance_stats(student_id):
+    cache = get_cache()
+    if cache:
+        stats = cache.get(f'student_attendance_stats_{student_id}')
+        if stats:
+            return stats
+    
     total = Attendance.query.filter_by(student_id=student_id).count()
     present = Attendance.query.filter_by(student_id=student_id, status=AttendanceStatus.PRESENT).count()
     absent = Attendance.query.filter_by(student_id=student_id, status=AttendanceStatus.ABSENT).count()
     late = Attendance.query.filter_by(student_id=student_id, status=AttendanceStatus.LATE).count()
     
-    return {
+    stats = {
         'total': total,
         'present': present,
         'absent': absent,
         'late': late,
         'percentage': round((present / total * 100) if total > 0 else 0, 2)
     }
+    
+    if cache:
+        cache.set(f'student_attendance_stats_{student_id}', stats, timeout=300)
+    
+    return stats
 
 def get_student_assessment_stats(student_id):
+    cache = get_cache()
+    if cache:
+        stats = cache.get(f'student_assessment_stats_{student_id}')
+        if stats:
+            return stats
+    
     assessments = Assessment.query.filter_by(student_id=student_id).all()
     
     if not assessments:
@@ -141,14 +169,25 @@ def get_student_assessment_stats(student_id):
     total_obtained = sum(a.obtained_marks for a in assessments)
     total_max = sum(a.max_marks for a in assessments)
     
-    return {
+    stats = {
         'total': total,
         'passed': passed,
         'failed': failed,
         'avg_percentage': round((total_obtained / total_max * 100) if total_max > 0 else 0, 2)
     }
+    
+    if cache:
+        cache.set(f'student_assessment_stats_{student_id}', stats, timeout=300)
+    
+    return stats
 
 def prepare_attendance_chart(student_id):
+    cache = get_cache()
+    if cache:
+        chart = cache.get(f'student_attendance_chart_{student_id}')
+        if chart:
+            return chart
+    
     last_30_days = date.today() - timedelta(days=30)
     
     daily_stats = db.session.query(
@@ -172,7 +211,7 @@ def prepare_attendance_chart(student_id):
         absent_data.append(stat.absent or 0)
         late_data.append(stat.late or 0)
     
-    return {
+    chart = {
         'labels': labels,
         'datasets': [
             {'label': 'Present', 'data': present_data, 'backgroundColor': '#28a745'},
@@ -180,8 +219,19 @@ def prepare_attendance_chart(student_id):
             {'label': 'Late', 'data': late_data, 'backgroundColor': '#ffc107'}
         ]
     }
+    
+    if cache:
+        cache.set(f'student_attendance_chart_{student_id}', chart, timeout=300)
+    
+    return chart
 
 def prepare_performance_chart(student_id):
+    cache = get_cache()
+    if cache:
+        chart = cache.get(f'student_performance_chart_{student_id}')
+        if chart:
+            return chart
+    
     assessments = Assessment.query.filter_by(student_id=student_id)\
         .order_by(Assessment.exam_date).all()
     
@@ -208,16 +258,29 @@ def prepare_performance_chart(student_id):
     for data in by_subject.values():
         all_labels.extend(data['labels'])
     
-    return {
+    chart = {
         'labels': list(dict.fromkeys(all_labels)),
         'datasets': datasets
     }
+    
+    if cache:
+        cache.set(f'student_performance_chart_{student_id}', chart, timeout=300)
+    
+    return chart
 
 def get_class_attendance_summary(subjects):
+    cache = get_cache()
+    if cache:
+        # Create cache key based on subject IDs
+        subject_ids = tuple(sorted([s.id for s in subjects]))
+        summary = cache.get(f'class_attendance_summary_{subject_ids}')
+        if summary:
+            return summary
+    
     summary = []
     for subject in subjects:
         students = Student.query.filter_by(
-            department=subject.department,
+            department_id=subject.department_id,
             year=subject.year
         ).all()
         
@@ -245,5 +308,9 @@ def get_class_attendance_summary(subjects):
             'present': total_present,
             'percentage': percentage
         })
+    
+    if cache:
+        subject_ids = tuple(sorted([s.id for s in subjects]))
+        cache.set(f'class_attendance_summary_{subject_ids}', summary, timeout=300)
     
     return summary

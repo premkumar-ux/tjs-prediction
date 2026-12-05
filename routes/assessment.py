@@ -104,6 +104,14 @@ def add():
                     create_fail_notification(student, subject, exam_name, obtained, max_marks)
         
         db.session.commit()
+        
+        # Invalidate related caches
+        cache = get_cache()
+        if cache:
+            for student in students:
+                cache.delete(f'student_assessment_stats_{student.id}')
+                cache.delete(f'student_performance_chart_{student.id}')
+        
         flash('Assessment marks added successfully!', 'success')
         return redirect(url_for('assessment.index'))
     
