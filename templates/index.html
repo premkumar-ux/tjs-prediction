@@ -10,7 +10,7 @@
     <header class="college-header">
         <div class="header-content">
             <div class="logo-section">
-                <img src="{{ url_for('static', filename='images/tjs-logo.png') }}" alt="T.J.S. Engineering College Logo" class="college-logo" id="collegeLogo">
+                <img src="{{ url_for('static', filename='images/tjs-logo.jpg') }}" alt="T.J.S. Engineering College Logo" class="college-logo" id="collegeLogo">
                 <div class="logo-placeholder" id="logoPlaceholder" style="display: none;">
                     <span>🏫</span>
                 </div>
@@ -21,7 +21,10 @@
                 <p class="college-location">{{ college_location }}</p>
             </div>
             <div class="banner-section">
-                <img src="{{ url_for('static', filename='images/tjs-banner.jpg') }}" alt="T.J.S. Engineering College Banner" class="college-banner" id="collegeBanner">
+                <div class="college-banner-container" id="collegeBanner">
+                    <img src="{{ url_for('static', filename='images/tjs-banner1.jpg') }}" alt="T.J.S. Engineering College Banner Base" class="banner-layer banner-base">
+                    <img src="{{ url_for('static', filename='images/tjs-banner2.png') }}" alt="T.J.S. Engineering College Autonomous Banner" class="banner-layer banner-overlay">
+                </div>
                 <div class="banner-placeholder" id="bannerPlaceholder" style="display: none;">
                     <span>📸 Add College Banner</span>
                 </div>

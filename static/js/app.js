@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', function() {
     const logoImg = document.getElementById('collegeLogo');
     const logoPlaceholder = document.getElementById('logoPlaceholder');
-    const bannerImg = document.getElementById('collegeBanner');
+    const bannerDiv = document.getElementById('collegeBanner');
     const bannerPlaceholder = document.getElementById('bannerPlaceholder');
 
     logoImg.onerror = () => {
@@ -9,8 +9,8 @@ document.addEventListener('DOMContentLoaded', function() {
         logoPlaceholder.style.display = 'flex';
     };
 
-    bannerImg.onerror = () => {
-        bannerImg.style.display = 'none';
+    bannerDiv.onerror = () => {
+        bannerDiv.style.display = 'none';
         bannerPlaceholder.style.display = 'flex';
     };
 

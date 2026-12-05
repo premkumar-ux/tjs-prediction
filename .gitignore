@@ -41,5 +41,8 @@ Thumbs.db
 .env.local
 
 # Static assets (user-provided)
-static/images/tjs-logo.png
-static/images/tjs-banner.jpg
+# static/images/tjs-logo.png
+# static/images/tjs-banner.jpg
+# static/images/tjs-logo.jpg
+# static/images/tjs-banner1.jpg
+# static/images/tjs-banner2.png

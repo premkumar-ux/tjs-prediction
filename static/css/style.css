@@ -99,12 +99,35 @@ body {
     flex-shrink: 0;
 }
 
-.college-banner {
+.college-banner-container {
+    position: relative;
     height: 80px;
     max-width: 300px;
     border-radius: 8px;
-    object-fit: cover;
+    overflow: hidden;
     box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    background-color: var(--tjs-blue);
+}
+
+.banner-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.banner-base {
+    z-index: 1;
+    opacity: 0.6;
+    filter: brightness(0.7);
+}
+
+.banner-overlay {
+    z-index: 2;
+    opacity: 0.85;
+    mix-blend-mode: overlay;
 }
 
 .banner-placeholder {
