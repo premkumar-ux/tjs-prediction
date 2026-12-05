@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}{{ assignment.title }} - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .detail-card { background: var(--white); border-radius: 12px; padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
+    .detail-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--medium-gray); }
+    .detail-title { font-size: 1.5rem; color: var(--tjs-blue); margin: 0; }
+    .detail-meta { display: flex; gap: 2rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .meta-item { background: var(--light-gray); padding: 0.75rem 1.25rem; border-radius: 8px; }
+    .meta-label { font-size: 0.75rem; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+    .meta-value { font-weight: 600; color: var(--tjs-blue); }
+    .detail-description { line-height: 1.8; color: #333; }
+    .submission-card { background: var(--white); border-radius: 12px; padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border-left: 4px solid var(--info); }
+    .submission-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .submission-status { padding: 0.5rem 1rem; border-radius: 20px; font-weight: 600; font-size: 0.85rem; }
+    .status-submitted { background: #d1ecf1; color: #0c5460; }
+    .status-late { background: #f8d7da; color: #721c24; }
+    .status-graded { background: #d4edda; color: #155724; }
+    .status-pending { background: #fff3cd; color: #856404; }
+    .submission-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .info-box { background: var(--light-gray); padding: 1rem; border-radius: 8px; text-align: center; }
+    .info-label { font-size: 0.8rem; color: #666; margin-bottom: 0.25rem; }
+    .info-value { font-size: 1.25rem; font-weight: 700; color: var(--tjs-blue); }
+    .grade-box { background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 1.5rem; margin-top: 1.5rem; }
+    .grade-score { font-size: 2rem; font-weight: 700; color: var(--success); }
+    .feedback-box { background: var(--light-gray); border-radius: 8px; padding: 1.5rem; margin-top: 1rem; }
+    .file-link { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--tjs-blue); text-decoration: none; padding: 0.5rem 1rem; background: var(--light-gray); border-radius: 6px; transition: all 0.2s; }
+    .file-link:hover { background: var(--tjs-blue); color: var(--white); }
+    .action-buttons { display: flex; gap: 1rem; margin-top: 1.5rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-tasks"></i> {{ assignment.title }}</h2>
+    <p class="subtitle">{{ assignment.subject.name }} ({{ assignment.subject.code }})</p>
+</div>
+
+<div class="detail-card">
+    <div class="detail-header">
+        <h1 class="detail-title">{{ assignment.title }}</h1>
+        <div>
+            <span class="status-badge status-{{ assignment.assignment_type }}">{{ assignment.assignment_type.replace('_', ' ').title() }}</span>
+        </div>
+    </div>
+
+    <div class="detail-meta">
+        <div class="meta-item">
+            <div class="meta-label">Subject</div>
+            <div class="meta-value">{{ assignment.subject.name }} ({{ assignment.subject.code }})</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Assigned Date</div>
+            <div class="meta-value">{{ assignment.assigned_date.strftime('%b %d, %Y') }}</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Due Date</div>
+            <div class="meta-value {% if assignment.is_overdue() %}text-danger{% elif assignment.days_remaining() <= 3 %}text-warning{% endif %}">
+                {{ assignment.due_date.strftime('%b %d, %Y') }}
+                {% if assignment.is_overdue() %} (Overdue by {{ assignment.days_remaining() * -1 }} day{{ 's' if assignment.days_remaining() * -1 != 1 else '' }}){% elif assignment.days_remaining() <= 3 %} (Due in {{ assignment.days_remaining() }} day{{ 's' if assignment.days_remaining() != 1 else '' }}){% endif %}
+            </div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Max Marks</div>
+            <div class="meta-value">{{ assignment.max_marks }}</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Weightage</div>
+            <div class="meta-value">{{ assignment.weightage }}x</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Allowed Files</div>
+            <div class="meta-value">{{ assignment.allowed_file_types }}</div>
+        </div>
+    </div>
+
+    <div class="detail-description">
+        <h4 style="color: var(--tjs-blue); margin-bottom: 1rem;"><i class="fas fa-align-left"></i> Description</h4>
+        <div>{{ assignment.description or 'No description provided.' }}</div>
+    </div>
+</div>
+
+{% if submission %}
+<div class="submission-card">
+    <div class="submission-header">
+        <h3 style="margin: 0; color: var(--tjs-blue);"><i class="fas fa-paper-plane"></i> Your Submission</h3>
+        <span class="submission-status status-{{ submission.status.value }}">{{ submission.status.value.replace('_', ' ').title() }}{% if submission.is_late %} (Late){% endif %}</span>
+    </div>
+
+    <div class="submission-info">
+        <div class="info-box">
+            <div class="info-label">Submitted On</div>
+            <div class="info-value">{{ submission.submitted_at.strftime('%b %d, %Y %H:%M') }}</div>
+        </div>
+        {% if submission.file_name %}
+        <div class="info-box">
+            <div class="info-label">File</div>
+            <div class="info-value">{{ submission.file_name }}</div>
+        </div>
+        {% endif %}
+        {% if submission.content %}
+        <div class="info-box">
+            <div class="info-label">Content Length</div>
+            <div class="info-value">{{ submission.content|length }} chars</div>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if submission.content %}
+    <div style="margin-bottom: 1.5rem;">
+        <h4 style="color: var(--tjs-blue); margin-bottom: 0.5rem;"><i class="fas fa-file-alt"></i> Submitted Content</h4>
+        <div style="background: var(--light-gray); padding: 1rem; border-radius: 8px; white-space: pre-wrap;">{{ submission.content }}</div>
+    </div>
+    {% endif %}
+
+    {% if submission.file_path %}
+    <div style="margin-bottom: 1.5rem;">
+        <h4 style="color: var(--tjs-blue); margin-bottom: 0.5rem;"><i class="fas fa-file"></i> Attached File</h4>
+        <a href="{{ url_for('assignments.download_submission', submission_id=submission.id) }}" class="file-link" download>
+            <i class="fas fa-download"></i> Download {{ submission.file_name }}
+        </a>
+    </div>
+    {% endif %}
+
+    {% if submission.status.value == 'graded' and submission.obtained_marks is not none %}
+    <div class="grade-box">
+        <h4 style="color: var(--success); margin-bottom: 1rem;"><i class="fas fa-medal"></i> Grade Received</h4>
+        <div class="grade-score">{{ submission.obtained_marks }} / {{ assignment.max_marks }} ({{ (submission.obtained_marks/assignment.max_marks*100)|round(1) }}%)</div>
+        <div style="margin-top: 1rem; color: #666;">
+            <strong>Graded by:</strong> {{ submission.graded_by_staff.user.full_name if submission.graded_by_staff and submission.graded_by_staff.user else 'Faculty' }} | 
+            <strong>On:</strong> {{ submission.graded_at.strftime('%b %d, %Y %H:%M') if submission.graded_at else 'N/A' }}
+        </div>
+        {% if submission.feedback %}
+        <div class="feedback-box">
+            <h5 style="color: var(--tjs-blue); margin-bottom: 0.5rem;"><i class="fas fa-comment"></i> Faculty Feedback</h5>
+            <p>{{ submission.feedback }}</p>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="action-buttons">
+        {% if submission.status.value in ['pending', 'submitted', 'late'] and not submission.status.value == 'graded' %}
+        <a href="{{ url_for('assignments.submit', assignment_id=assignment.id) }}" class="btn btn-primary"><i class="fas fa-edit"></i> Resubmit</a>
+        {% endif %}
+        <a href="{{ url_for('assignments.index') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Back to Assignments</a>
+    </div>
+</div>
+{% else %}
+<div class="detail-card" style="text-align: center; padding: 3rem;">
+    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+    <h3>No Submission Yet</h3>
+    <p class="text-muted mb-4">You haven't submitted this assignment yet.</p>
+    {% if not assignment.is_overdue() or true %}
+    <a href="{{ url_for('assignments.submit', assignment_id=assignment.id) }}" class="btn btn-primary btn-lg"><i class="fas fa-paper-plane"></i> Submit Now</a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Report - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .report-header { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
+    .report-title { color: var(--tjs-blue); margin-bottom: 0.5rem; }
+    .report-meta { color: #666; font-size: 0.9rem; }
+    .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .summary-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center; }
+    .summary-card.present { border-top: 4px solid var(--success); }
+    .summary-card.absent { border-top: 4px solid var(--danger); }
+    .summary-card.late { border-top: 4px solid var(--warning); }
+    .summary-card.total { border-top: 4px solid var(--tjs-blue); }
+    .subject-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
+    .subject-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--medium-gray); }
+    .subject-name { color: var(--tjs-blue); margin: 0; }
+    .subject-percentage { font-size: 1.5rem; font-weight: 700; }
+    .subject-percentage.good { color: var(--success); }
+    .subject-percentage.warning { color: var(--warning); }
+    .subject-percentage.danger { color: var(--danger); }
+    .detail-table { width: 100%; border-collapse: collapse; }
+    .detail-table th, .detail-table td { padding: 0.75rem; text-align: center; border-bottom: 1px solid var(--medium-gray); }
+    .detail-table th { background: var(--light-gray); font-weight: 600; color: var(--tjs-blue); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-file-alt"></i> Attendance Report</h2>
+    <p class="subtitle">Detailed attendance analysis</p>
+</div>
+
+<div class="report-header">
+    <h3 class="report-title">Attendance Summary</h3>
+    <div class="report-meta">
+        <strong>Student:</strong> {{ student.user.full_name }} ({{ student.register_number }}) | 
+        <strong>Department:</strong> {{ student.department }} - Year {{ student.year }} {{ student.section }}
+    </div>
+</div>
+
+<div class="summary-cards">
+    <div class="summary-card total">
+        <div class="stat-value" style="color: var(--tjs-blue);">{{ stats.total }}</div>
+        <div class="stat-label">Total Classes</div>
+    </div>
+    <div class="summary-card present">
+        <div class="stat-value" style="color: var(--success);">{{ stats.present }}</div>
+        <div class="stat-label">Present</div>
+    </div>
+    <div class="summary-card absent">
+        <div class="stat-value" style="color: var(--danger);">{{ stats.absent }}</div>
+        <div class="stat-label">Absent</div>
+    </div>
+    <div class="summary-card">
+        <div class="stat-value" style="color: var(--warning);">{{ stats.late }}</div>
+        <div class="stat-label">Late</div>
+    </div>
+    <div class="summary-card total">
+        <div class="stat-value" style="color: var(--tjs-blue);">{{ stats.percentage }}%</div>
+        <div class="stat-label">Overall Rate</div>
+    </div>
+</div>
+
+<div class="subject-card">
+    <h3 class="subject-name"><i class="fas fa-chart-bar"></i> Subject-wise Breakdown</h3>
+    <div class="table-responsive">
+        <table class="detail-table">
+            <thead>
+                <tr>
+                    <th>Subject</th>
+                    <th>Total Classes</th>
+                    <th>Present</th>
+                    <th>Absent</th>
+                    <th>Late</th>
+                    <th>Excused</th>
+                    <th>Percentage</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for subject, data in stats.items() %}
+                <tr>
+                    <td style="text-align: left;">{{ subject }}</td>
+                    <td>{{ data.total }}</td>
+                    <td style="color: var(--success);">{{ data.present }}</td>
+                    <td style="color: var(--danger);">{{ data.absent }}</td>
+                    <td style="color: var(--warning);">{{ data.late }}</td>
+                    <td>{{ data.excused or 0 }}</td>
+                    <td>
+                        <span class="subject-percentage {% if data.percentage >= 75 %}good{% elif data.percentage >= 60 %}warning{% else %}danger{% endif %}">
+                            {{ data.percentage }}%
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="subject-card">
+    <div class="subject-header">
+        <h3 class="subject-name"><i class="fas fa-history"></i> Detailed History</h3>
+    </div>
+    <div class="table-responsive">
+        <table class="detail-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Subject</th>
+                    <th>Period</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in attendances %}
+                <tr>
+                    <td>{{ a.date.strftime('%b %d, %Y') }}</td>
+                    <td>{{ a.subject.name if a.subject else 'Unknown' }}</td>
+                    <td>{{ a.period.day if a.period else 'N/A' }} P{{ a.period.period_number if a.period else '' }}</td>
+                    <td><span class="status-badge status-{{ a.status.value }}">{{ a.status.value.capitalize() }}</span></td>
+                    <td>{{ a.remarks or '-' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center py-4">No records found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

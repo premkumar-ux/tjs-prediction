@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Create Assignment - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .assignment-form { background: var(--white); border-radius: 12px; padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); max-width: 900px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group.full-width { grid-column: 1 / -1; }
+    .form-label { display: block; font-weight: 600; margin-bottom: 0.5rem; color: var(--tjs-blue); }
+    .form-control, .form-select, .form-textarea { width: 100%; padding: 0.75rem; border: 2px solid var(--medium-gray); border-radius: 6px; font-size: 1rem; transition: border-color 0.2s; font-family: inherit; }
+    .form-control:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--tjs-blue); }
+    .form-textarea { min-height: 120px; resize: vertical; }
+    .submit-row { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--medium-gray); }
+    .help-text { font-size: 0.85rem; color: #666; margin-top: 0.25rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-plus-circle"></i> Create New Assignment</h2>
+    <p class="subtitle">Assign curriculum work to students</p>
+</div>
+
+<div class="assignment-form">
+    <form method="POST" id="assignmentForm">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Subject <span style="color: var(--danger);">*</span></label>
+                <select name="subject_id" class="form-select" required>
+                    <option value="">Select Subject</option>
+                    {% for subj in subjects %}
+                    <option value="{{ subj.id }}" {% if subj.id == (request.args.get('subject_id')|int) %}selected{% endif %}>{{ subj.name }} ({{ subj.code }}) - Year {{ subj.year }} Sem {{ subj.semester }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Assignment Type <span style="color: var(--danger);">*</span></label>
+                <select name="assignment_type" class="form-select" required>
+                    <option value="homework">Homework</option>
+                    <option value="project">Project</option>
+                    <option value="lab_report">Lab Report</option>
+                    <option value="research">Research Paper</option>
+                    <option value="presentation">Presentation</option>
+                    <option value="quiz_prep">Quiz Preparation</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Max Marks <span style="color: var(--danger);">*</span></label>
+                <input type="number" name="max_marks" class="form-control" required min="1" max="500" value="100">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Weightage</label>
+                <input type="number" name="weightage" class="form-control" step="0.1" min="0.1" max="10" value="1.0">
+                <div class="help-text">Weightage for final grade calculation (default: 1.0)</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Assigned Date <span style="color: var(--danger);">*</span></label>
+                <input type="date" name="assigned_date" class="form-control" required value="{{ today }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Due Date <span style="color: var(--danger);">*</span></label>
+                <input type="date" name="due_date" class="form-control" required value="{{ (date.today() + timedelta(days=7)).isoformat() }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Allowed File Types</label>
+                <input type="text" name="allowed_file_types" class="form-control" value="pdf,doc,docx,txt,zip,ppt,pptx,jpg,png" placeholder="Comma-separated extensions">
+                <div class="help-text">Students can only upload these file types</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Max File Size (MB)</label>
+                <input type="number" name="max_file_size_mb" class="form-control" min="1" max="100" value="10">
+            </div>
+        </div>
+
+        <div class="form-group full-width">
+            <label class="form-label">Title <span style="color: var(--danger);">*</span></label>
+            <input type="text" name="title" class="form-control" required placeholder="e.g., Data Structures - Assignment 1: Linked Lists">
+        </div>
+
+        <div class="form-group full-width">
+            <label class="form-label">Description</label>
+            <textarea name="description" class="form-textarea" placeholder="Provide detailed instructions, requirements, and any reference materials..."></textarea>
+            <div class="help-text">Include submission format, evaluation criteria, and any specific requirements</div>
+        </div>
+
+        <div class="submit-row">
+            <a href="{{ url_for('assignments.index') }}" class="btn btn-outline">Cancel</a>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Create Assignment</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.getElementById('assignmentForm').addEventListener('submit', function(e) {
+        const assigned = new Date(this.assigned_date.value);
+        const due = new Date(this.due_date.value);
+        
+        if (due < assigned) {
+            e.preventDefault();
+            alert('Due date must be after or equal to assigned date.');
+            return;
+        }
+    });
+</script>
+{% endblock %}

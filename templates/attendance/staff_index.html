@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Management - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .subject-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--medium-gray); transition: all 0.3s; }
+    .subject-card:hover { transform: translateY(-4px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); border-color: var(--tjs-blue); }
+    .subject-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .subject-code { background: var(--tjs-blue); color: var(--white); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+    .subject-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--medium-gray); }
+    .stat-item { text-align: center; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--tjs-blue); }
+    .stat-label { font-size: 0.8rem; color: #666; }
+    .recent-table { width: 100%; border-collapse: collapse; }
+    .recent-table th, .recent-table td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--medium-gray); }
+    .recent-table th { background: var(--light-gray); font-weight: 600; color: var(--tjs-blue); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-calendar-check"></i> Attendance Management</h2>
+    <p class="subtitle">Mark and manage student attendance</p>
+</div>
+
+<div class="section-card">
+    <div class="section-header">
+        <h3><i class="fas fa-book"></i> My Subjects</h3>
+    </div>
+    {% if subjects %}
+    <div class="subjects-grid">
+        {% for subject in subjects %}
+        <div class="subject-card">
+            <div class="subject-card-header">
+                <div>
+                    <h4 style="margin: 0; color: var(--tjs-blue);">{{ subject.name }}</h4>
+                    <span class="subject-code">{{ subject.code }}</span>
+                </div>
+                <a href="{{ url_for('attendance.mark', subject_id=subject.id) }}" class="btn btn-primary">Mark Attendance</a>
+            </div>
+            <p style="color: #666; margin-bottom: 1rem;">{{ subject.department }} - Year {{ subject.year }} - Sem {{ subject.semester }}</p>
+            
+            <div class="subject-stats">
+                <div class="stat-item">
+                    <div class="stat-value">{{ subject.periods|length if subject.periods else 0 }}</div>
+                    <div class="stat-label">Periods/Week</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">{{ Student.query.filter_by(department=subject.department, year=subject.year).count() }}</div>
+                    <div class="stat-label">Students</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">{{ Attendance.query.filter_by(subject_id=subject.id).count() }}</div>
+                    <div class="stat-label">Records</div>
+                </div>
+                <div class="stat-item">
+                    <a href="{{ url_for('attendance.report', subject_id=subject.id) }}" class="btn btn-sm btn-outline">View Report</a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="no-data">No subjects assigned.</p>
+    {% endif %}
+</div>
+
+<div class="section-card">
+    <div class="section-header">
+        <h3><i class="fas fa-history"></i> Recent Attendance Records</h3>
+        <a href="{{ url_for('attendance.report') }}" class="btn btn-sm btn-outline">View All Reports</a>
+    </div>
+    {% if recent_records %}
+    <div class="table-responsive">
+        <table class="recent-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Subject</th>
+                    <th>Period</th>
+                    <th>Student</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in recent_records %}
+                <tr>
+                    <td>{{ a.date.strftime('%b %d, %Y') }}</td>
+                    <td>{{ a.subject.name if a.subject else 'Unknown' }}</td>
+                    <td>{{ a.period.day if a.period else 'N/A' }} P{{ a.period.period_number if a.period else '' }}</td>
+                    <td>{{ a.student.user.full_name if a.student and a.student.user else 'Unknown' }} ({{ a.student.register_number if a.student else '' }})</td>
+                    <td><span class="status-badge status-{{ a.status.value }}">{{ a.status.value.capitalize() }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="no-data">No recent attendance records.</p>
+    {% endif %}
+</div>
+{% endblock %}

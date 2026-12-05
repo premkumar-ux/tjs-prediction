@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Assignments Management - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .subject-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid var(--medium-gray); margin-bottom: 1.5rem; }
+    .subject-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .subject-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--medium-gray); }
+    .stat-item { text-align: center; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--tjs-blue); }
+    .stat-label { font-size: 0.8rem; color: #666; }
+    .assignment-table { width: 100%; border-collapse: collapse; }
+    .assignment-table th, .assignment-table td { padding: 0.75rem; text-align: center; border-bottom: 1px solid var(--medium-gray); }
+    .assignment-table th { background: var(--light-gray); font-weight: 600; color: var(--tjs-blue); }
+    .assignment-table tr:hover { background: var(--light-gray); }
+    .due-badge { padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+    .due-normal { background: #d1ecf1; color: #0c5460; }
+    .due-soon { background: #fff3cd; color: #856404; }
+    .due-overdue { background: #f8d7da; color: #721c24; }
+    .create-btn { margin-bottom: 2rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h2><i class="fas fa-tasks"></i> Assignments Management</h2>
+            <p class="subtitle">Create and manage curriculum assignments</p>
+        </div>
+        <a href="{{ url_for('assignments.create') }}" class="btn btn-primary create-btn"><i class="fas fa-plus"></i> Create New Assignment</a>
+    </div>
+</div>
+
+<div class="section-card">
+    <h3 style="color: var(--tjs-blue); margin-bottom: 1.5rem;"><i class="fas fa-book"></i> My Subjects</h3>
+    {% if subjects %}
+    {% for subject in subjects %}
+    <div class="subject-card">
+        <div class="subject-card-header">
+            <div>
+                <h4 style="margin: 0; color: var(--tjs-blue);">{{ subject.name }}</h4>
+                <span class="subject-code">{{ subject.code }}</span>
+            </div>
+            <a href="{{ url_for('assignments.create', subject_id=subject.id) }}" class="btn btn-primary">Create Assignment</a>
+        </div>
+        <p style="color: #666; margin-bottom: 1rem;">{{ subject.department_obj.name if subject.department_obj else '' }} - Year {{ subject.year }} - Sem {{ subject.semester }}</p>
+        
+        <div class="subject-stats">
+            <div class="stat-item">
+                <div class="stat-value">{{ Assignment.query.filter_by(subject_id=subject.id).count() }}</div>
+                <div class="stat-label">Total Assignments</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ Assignment.query.filter_by(subject_id=subject.id, created_by=current_user.staff_profile.id).count() }}</div>
+                <div class="stat-label">My Assignments</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ Student.query.filter_by(department_id=subject.department_id, year=subject.year, semester=subject.semester).count() }}</div>
+                <div class="stat-label">Students</div>
+            </div>
+            <div class="stat-item">
+                <a href="{{ url_for('assignments.index') }}?subject_id={{ subject.id }}" class="btn btn-sm btn-outline">View All</a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="no-data">No subjects assigned.</p>
+    {% endif %}
+</div>
+
+<div class="section-card">
+    <div class="section-header">
+        <h3><i class="fas fa-list"></i> My Recent Assignments</h3>
+    </div>
+    {% if my_assignments %}
+    <div class="table-responsive">
+        <table class="assignment-table">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Subject</th>
+                    <th>Type</th>
+                    <th>Assigned</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Submissions</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for assignment in my_assignments %}
+                <tr>
+                    <td style="text-align: left;">{{ assignment.title }}</td>
+                    <td>{{ assignment.subject.name }} ({{ assignment.subject.code }})</td>
+                    <td>{{ assignment.assignment_type.replace('_', ' ').title() }}</td>
+                    <td>{{ assignment.assigned_date.strftime('%b %d, %Y') }}</td>
+                    <td>
+                        <span class="due-badge {% if assignment.is_overdue() %}due-overdue{% elif assignment.days_remaining() <= 3 %}due-soon{% else %}due-normal{% endif %}">
+                            {{ assignment.due_date.strftime('%b %d, %Y') }}
+                            {% if assignment.is_overdue() %}(Overdue){% elif assignment.days_remaining() <= 3 %}(Soon){% endif %}
+                        </span>
+                    </td>
+                    <td>
+                        {% set sub_count = AssignmentSubmission.query.filter_by(assignment_id=assignment.id).count() %}
+                        {% set graded_count = AssignmentSubmission.query.filter_by(assignment_id=assignment.id, status='graded').count() %}
+                        <span class="status-badge status-{% if graded_count == sub_count and sub_count > 0 %}graded{% elif sub_count > 0 %}submitted{% else %}pending{% endif %}">
+                            {% if sub_count == 0 %}No submissions{% elif graded_count == sub_count %}All graded{% else %}{{ sub_count }} submitted{% endif %}
+                        </span>
+                    </td>
+                    <td>{{ sub_count }} / {{ Student.query.filter_by(department_id=assignment.subject.department_id, year=assignment.subject.year, semester=assignment.subject.semester).count() }}</td>
+                    <td>
+                        <a href="{{ url_for('assignments.view', assignment_id=assignment.id) }}" class="btn btn-sm btn-outline">View</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="no-data">No assignments created yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

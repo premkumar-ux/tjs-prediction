@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Assessment Reports - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .filter-form { background: var(--white); padding: 1.5rem; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
+    .filter-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: end; }
+    .filter-group { flex: 1; min-width: 200px; }
+    .summary-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
+    .summary-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--medium-gray); }
+    .summary-title { color: var(--tjs-blue); margin: 0; }
+    .class-table { width: 100%; border-collapse: collapse; }
+    .class-table th, .class-table td { padding: 0.75rem; text-align: center; border-bottom: 1px solid var(--medium-gray); }
+    .class-table th { background: var(--light-gray); font-weight: 600; color: var(--tjs-blue); }
+    .class-table tr:hover { background: var(--light-gray); }
+    .export-btn { margin-top: 1rem; }
+    .percentage-bar { height: 8px; background: var(--medium-gray); border-radius: 4px; overflow: hidden; }
+    .percentage-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-file-alt"></i> Assessment Reports</h2>
+    <p class="subtitle">Generate and view class assessment reports</p>
+</div>
+
+<div class="filter-form">
+    <form method="GET" class="filter-row">
+        <div class="filter-group">
+            <label class="form-label">Subject</label>
+            <select name="subject_id" class="form-select">
+                <option value="">All Subjects</option>
+                {% for subj in subjects %}
+                <option value="{{ subj.id }}" {% if subj.id == filters.subject_id %}selected{% endif %}>{{ subj.name }} ({{ subj.code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label class="form-label">Exam Type</label>
+            <select name="exam_type" class="form-select">
+                <option value="">All Types</option>
+                <option value="Internal" {% if filters.exam_type == 'Internal' %}selected{% endif %}>Internal</option>
+                <option value="Midterm" {% if filters.exam_type == 'Midterm' %}selected{% endif %}>Midterm</option>
+                <option value="Final" {% if filters.exam_type == 'Final' %}selected{% endif %}>Final</option>
+                <option value="Quiz" {% if filters.exam_type == 'Quiz' %}selected{% endif %}>Quiz</option>
+                <option value="Assignment" {% if filters.exam_type == 'Assignment' %}selected{% endif %}>Assignment</option>
+                <option value="Lab" {% if filters.exam_type == 'Lab' %}selected{% endif %}>Lab</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Generate Report</button>
+        <a href="{{ url_for('assessment.report') }}" class="btn btn-outline">Clear Filters</a>
+    </form>
+</div>
+
+{% if assessments %}
+<div class="summary-card">
+    <div class="summary-header">
+        <h3 class="summary-title"><i class="fas fa-chart-bar"></i> Exam-wise Summary</h3>
+    </div>
+    <div class="table-responsive">
+        <table class="class-table">
+            <thead>
+                <tr>
+                    <th>Exam (Subject - Type: Name)</th>
+                    <th>Students</th>
+                    <th>Avg Score</th>
+                    <th>Pass Rate</th>
+                    <th>Passed</th>
+                    <th>Failed</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for exam_name, data in summary.items() %}
+                <tr>
+                    <td style="text-align: left;">{{ exam_name }}</td>
+                    <td>{{ data.student_count }}</td>
+                    <td>
+                        <div class="percentage-bar" style="max-width: 150px;">
+                            <div class="percentage-fill {% if data.average >= 75 %}bg-success{% elif data.average >= 50 %}bg-warning{% else %}bg-danger{% endif %}" style="width: {{ data.average }}%"></div>
+                        </div>
+                        <small>{{ data.average }}%</small>
+                    </td>
+                    <td>{{ data.pass_rate }}%</td>
+                    <td style="color: var(--success);">{{ data.pass }}</td>
+                    <td style="color: var(--danger);">{{ data.fail }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <a href="{{ url_for('reports.generate_assessment_report') }}?subject_id={{ filters.subject_id }}&exam_type={{ filters.exam_type }}" class="btn btn-primary export-btn"><i class="fas fa-download"></i> Export Report</a>
+</div>
+
+<div class="summary-card">
+    <div class="summary-header">
+        <h3 class="summary-title"><i class="fas fa-list"></i> Detailed Records</h3>
+    </div>
+    <div class="table-responsive">
+        <table class="class-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Subject</th>
+                    <th>Exam Type</th>
+                    <th>Exam Name</th>
+                    <th>Student</th>
+                    <th>Reg Number</th>
+                    <th>Score</th>
+                    <th>%</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in assessments %}
+                <tr>
+                    <td>{{ a.exam_date.strftime('%b %d, %Y') }}</td>
+                    <td>{{ a.subject.name if a.subject else 'Unknown' }}</td>
+                    <td>{{ a.exam_type }}</td>
+                    <td>{{ a.exam_name }}</td>
+                    <td>{{ a.student.user.full_name if a.student and a.student.user else 'Unknown' }}</td>
+                    <td>{{ a.student.register_number if a.student else 'N/A' }}</td>
+                    <td>{{ a.obtained_marks }}/{{ a.max_marks }}</td>
+                    <td>{{ a.percentage() }}%</td>
+                    <td><span class="status-badge status-{{ a.result.value }}">{{ a.result.value.capitalize() }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="fas fa-search fa-3x text-muted mb-3"></i>
+        <h4>No Records Found</h4>
+        <p class="text-muted">Try adjusting your filters or add some assessment marks first.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -24,6 +24,17 @@ class Config:
     COLLEGE_LOCATION = "GNT Road, T.J.S. Nagar, Peruvoyal, Thiruvallur - 601206, Tamil Nadu"
     
     LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO')
+    
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', f'sqlite:///{BASE_DIR / "app.db"}')
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    
+    WTF_CSRF_ENABLED = True
+    
+    MAIL_SERVER = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
+    MAIL_PORT = int(os.environ.get('MAIL_PORT', 587))
+    MAIL_USE_TLS = True
+    MAIL_USERNAME = os.environ.get('MAIL_USERNAME')
+    MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD')
 
 class DevelopmentConfig(Config):
     DEBUG = True
@@ -36,6 +47,7 @@ class ProductionConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     DEBUG = True
+    SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
 
 config = {
     'development': DevelopmentConfig,

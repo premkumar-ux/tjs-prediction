@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Mark Attendance - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .attendance-form { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .selection-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
+    .selection-group { flex: 1; min-width: 200px; }
+    .student-table { width: 100%; border-collapse: collapse; }
+    .student-table th, .student-table td { padding: 1rem; text-align: center; border-bottom: 1px solid var(--medium-gray); }
+    .student-table th { background: var(--light-gray); font-weight: 600; color: var(--tjs-blue); position: sticky; top: 0; }
+    .student-table tr:hover { background: var(--light-gray); }
+    .student-info { text-align: left; }
+    .student-name { font-weight: 600; color: var(--tjs-blue); }
+    .student-reg { font-size: 0.85rem; color: #666; }
+    .radio-group { display: flex; justify-content: center; gap: 0.5rem; }
+    .radio-option { display: flex; align-items: center; gap: 0.25rem; cursor: pointer; }
+    .radio-option input { display: none; }
+    .radio-option label { padding: 0.5rem 1rem; border-radius: 6px; border: 2px solid var(--medium-gray); cursor: pointer; transition: all 0.2s; font-weight: 500; }
+    .radio-option input:checked + label { background: var(--tjs-blue); border-color: var(--tjs-blue); color: var(--white); }
+    .radio-option.present input:checked + label { background: var(--success); border-color: var(--success); }
+    .radio-option.absent input:checked + label { background: var(--danger); border-color: var(--danger); }
+    .radio-option.late input:checked + label { background: var(--warning); border-color: var(--warning); }
+    .radio-option.excused input:checked + label { background: var(--info); border-color: var(--info); }
+    .remarks-input { width: 100%; padding: 0.5rem; border: 1px solid var(--medium-gray); border-radius: 4px; font-size: 0.85rem; }
+    .submit-row { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--medium-gray); }
+    .legend { display: flex; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+    .legend-color { width: 20px; height: 20px; border-radius: 4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-calendar-plus"></i> Mark Attendance</h2>
+    <p class="subtitle">Record student attendance for each period</p>
+</div>
+
+<div class="attendance-form">
+    <form method="GET" class="selection-row">
+        <div class="selection-group">
+            <label class="form-label">Subject</label>
+            <select name="subject_id" class="form-select" onchange="this.form.submit()">
+                <option value="">Select Subject</option>
+                {% for subj in subjects %}
+                <option value="{{ subj.id }}" {% if subj.id == subject_id %}selected{% endif %}>{{ subj.name }} ({{ subj.code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="selection-group">
+            <label class="form-label">Date</label>
+            <input type="date" name="date" class="form-control" value="{{ selected_date }}" onchange="this.form.submit()">
+        </div>
+        <div class="selection-group">
+            <label class="form-label">Period</label>
+            <select name="period_id" class="form-select" onchange="this.form.submit()">
+                <option value="">Select Period</option>
+                {% for period in periods %}
+                <option value="{{ period.id }}" {% if period.id == (request.args.get('period_id')|int) %}selected{% endif %}>
+                    {{ period.day }} - Period {{ period.period_number }} ({{ period.start_time.strftime('%H:%M') }}-{{ period.end_time.strftime('%H:%M') }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+    </form>
+
+    {% if students %}
+    <div class="legend">
+        <div class="legend-item"><span class="legend-color" style="background: var(--success);"></span> Present</div>
+        <div class="legend-item"><span class="legend-color" style="background: var(--danger);"></span> Absent</div>
+        <div class="legend-item"><span class="legend-color" style="background: var(--warning);"></span> Late</div>
+        <div class="legend-item"><span class="legend-color" style="background: var(--info);"></span> Excused</div>
+    </div>
+
+    <form method="POST" id="attendanceForm">
+        <input type="hidden" name="subject_id" value="{{ subject_id }}">
+        <input type="hidden" name="date" value="{{ selected_date }}">
+        <input type="hidden" name="period_id" value="{{ request.args.get('period_id') }}">
+        
+        <div class="table-responsive">
+            <table class="student-table">
+                <thead>
+                    <tr>
+                        <th style="width: 50px;">#</th>
+                        <th style="width: 200px;">Student</th>
+                        <th style="width: 120px;">Reg Number</th>
+                        <th style="width: 200px;">Status</th>
+                        <th>Remarks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in students %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td class="student-info">
+                            <div class="student-name">{{ student.user.full_name if student.user else 'Unknown' }}</div>
+                        </td>
+                        <td>{{ student.register_number }}</td>
+                        <td>
+                            <div class="radio-group">
+                                <div class="radio-option present">
+                                    <input type="radio" name="status_{{ student.id }}" value="present" id="present_{{ student.id }}" {% if student.existing_attendance and student.existing_attendance.status.value == 'present' %}checked{% endif %}>
+                                    <label for="present_{{ student.id }}"><i class="fas fa-check"></i> Present</label>
+                                </div>
+                                <div class="radio-option absent">
+                                    <input type="radio" name="status_{{ student.id }}" value="absent" id="absent_{{ student.id }}" {% if student.existing_attendance and student.existing_attendance.status.value == 'absent' %}checked{% endif %}>
+                                    <label for="absent_{{ student.id }}"><i class="fas fa-times"></i> Absent</label>
+                                </div>
+                                <div class="radio-option late">
+                                    <input type="radio" name="status_{{ student.id }}" value="late" id="late_{{ student.id }}" {% if student.existing_attendance and student.existing_attendance.status.value == 'late' %}checked{% endif %}>
+                                    <label for="late_{{ student.id }}"><i class="fas fa-clock"></i> Late</label>
+                                </div>
+                                <div class="radio-option excused">
+                                    <input type="radio" name="status_{{ student.id }}" value="excused" id="excused_{{ student.id }}" {% if student.existing_attendance and student.existing_attendance.status.value == 'excused' %}checked{% endif %}>
+                                    <label for="excused_{{ student.id }}"><i class="fas fa-check-circle"></i> Excused</label>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <input type="text" name="remarks_{{ student.id }}" class="remarks-input" placeholder="Optional remarks..." value="{{ student.existing_attendance.remarks if student.existing_attendance else '' }}">
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="submit-row">
+            <a href="{{ url_for('attendance.index') }}" class="btn btn-outline">Cancel</a>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Attendance</button>
+        </div>
+    </form>
+    {% elif subject_id %}
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle"></i> Please select a period to view students.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.getElementById('attendanceForm').addEventListener('submit', function(e) {
+        const unmarked = [];
+        document.querySelectorAll('tbody tr').forEach((row, index) => {
+            const radios = row.querySelectorAll('input[type="radio"]');
+            let checked = false;
+            radios.forEach(r => { if (r.checked) checked = true; });
+            if (!checked) unmarked.push(index + 1);
+        });
+        
+        if (unmarked.length > 0) {
+            if (!confirm(`Students at rows ${unmarked.join(', ')} have no status selected. Continue anyway?`)) {
+                e.preventDefault();
+            }
+        }
+    });
+</script>
+{% endblock %}

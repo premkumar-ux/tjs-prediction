@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .stat-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border-top: 4px solid var(--tjs-blue); }
+    .stat-card.warning { border-top-color: var(--warning); }
+    .stat-card.danger { border-top-color: var(--danger); }
+    .stat-card.success { border-top-color: var(--success); }
+    .stat-value { font-size: 2.5rem; font-weight: 700; color: var(--tjs-blue); }
+    .stat-label { color: #666; font-size: 0.9rem; margin-top: 0.25rem; }
+    .chart-container { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); height: 300px; }
+    .activity-item { display: flex; align-items: center; gap: 1rem; padding: 1rem; background: var(--white); border-radius: 8px; margin-bottom: 0.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .activity-icon { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--white); }
+    .activity-icon.attendance { background: var(--tjs-blue); }
+    .activity-icon.assessment { background: var(--success); }
+    .activity-icon.notification { background: var(--warning); }
+    .quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .quick-link { background: var(--white); padding: 1.5rem; border-radius: 12px; text-align: center; text-decoration: none; color: var(--tjs-blue); box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: transform 0.2s; }
+    .quick-link:hover { transform: translateY(-4px); color: var(--tjs-light-blue); }
+    .quick-link i { font-size: 2rem; margin-bottom: 0.5rem; display: block; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h2>Welcome, {{ student.user.full_name }}! 👋</h2>
+    <p class="subtitle">{{ student.register_number }} | {{ student.department }} - Year {{ student.year }} {{ student.section }}</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card {% if attendance_stats.percentage < 75 %}warning{% endif %}">
+        <div class="stat-value">{{ attendance_stats.percentage }}%</div>
+        <div class="stat-label">Attendance Rate</div>
+        <div class="stat-detail">{{ attendance_stats.present }}/{{ attendance_stats.total }} classes</div>
+    </div>
+    <div class="stat-card {% if assessment_stats.avg_percentage < 50 %}danger{% elif assessment_stats.avg_percentage < 75 %}warning{% else %}success{% endif %}">
+        <div class="stat-value">{{ assessment_stats.avg_percentage }}%</div>
+        <div class="stat-label">Avg Assessment Score</div>
+        <div class="stat-detail">{{ assessment_stats.passed }} passed, {{ assessment_stats.failed }} failed</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ unread_notifications }}</div>
+        <div class="stat-label">Unread Notifications</div>
+    </div>
+    <div class="stat-card {% if pending_complaints > 0 %}warning{% endif %}">
+        <div class="stat-value">{{ pending_complaints }}</div>
+        <div class="stat-label">Pending Complaints</div>
+    </div>
+</div>
+
+<div class="charts-row">
+    <div class="chart-container">
+        <h3><i class="fas fa-chart-bar"></i> Attendance Trend (30 Days)</h3>
+        <canvas id="attendanceChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h3><i class="fas fa-chart-line"></i> Assessment Performance</h3>
+        <canvas id="performanceChart"></canvas>
+    </div>
+</div>
+
+<div class="section-row">
+    <div class="section-card">
+        <div class="section-header">
+            <h3><i class="fas fa-calendar-check"></i> Recent Attendance</h3>
+            <a href="{{ url_for('attendance.index') }}" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        {% if recent_attendance %}
+        <div class="activity-list">
+            {% for a in recent_attendance %}
+            <div class="activity-item">
+                <div class="activity-icon attendance">
+                    {% if a.status.value == 'present' %}<i class="fas fa-check"></i>
+                    {% elif a.status.value == 'absent' %}<i class="fas fa-times"></i>
+                    {% elif a.status.value == 'late' %}<i class="fas fa-clock"></i>
+                    {% else %}<i class="fas fa-check-circle"></i>{% endif %}
+                </div>
+                <div class="activity-content">
+                    <div class="activity-title">{{ a.subject.name if a.subject else 'Unknown Subject' }}</div>
+                    <div class="activity-meta">{{ a.date.strftime('%b %d, %Y') }} | {{ a.period.day if a.period else '' }} P{{ a.period.period_number if a.period else '' }} | <span class="status-badge status-{{ a.status.value }}">{{ a.status.value.capitalize() }}</span></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-data">No recent attendance records.</p>
+        {% endif %}
+    </div>
+    
+    <div class="section-card">
+        <div class="section-header">
+            <h3><i class="fas fa-graduation-cap"></i> Recent Assessments</h3>
+            <a href="{{ url_for('assessment.index') }}" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        {% if recent_assessments %}
+        <div class="activity-list">
+            {% for a in recent_assessments %}
+            <div class="activity-item">
+                <div class="activity-icon assessment">
+                    <i class="fas {% if a.result.value == 'pass' %}fa-check-circle{% else %}fa-times-circle{% endif %}"></i>
+                </div>
+                <div class="activity-content">
+                    <div class="activity-title">{{ a.exam_name }} ({{ a.subject.name if a.subject else 'Unknown' }})</div>
+                    <div class="activity-meta">{{ a.exam_date.strftime('%b %d, %Y') }} | {{ a.obtained_marks }}/{{ a.max_marks }} ({{ (a.obtained_marks/a.max_marks*100)|round(1) }}%) | <span class="status-badge status-{{ a.result.value }}">{{ a.result.value.capitalize() }}</span></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-data">No recent assessments.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="section-row">
+    <div class="section-card">
+        <div class="section-header">
+            <h3><i class="fas fa-bell"></i> Recent Notifications</h3>
+            <a href="{{ url_for('notifications.index') }}" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        {% if recent_notifications %}
+        <div class="activity-list">
+            {% for n in recent_notifications %}
+            <div class="activity-item {% if not n.is_read %}unread{% endif %}">
+                <div class="activity-icon notification">
+                    <i class="fas fa-bell"></i>
+                </div>
+                <div class="activity-content">
+                    <div class="activity-title">{{ n.title }}</div>
+                    <div class="activity-meta">{{ n.message[:100] }}{% if n.message|length > 100 %}...{% endif %} | {{ n.created_at.strftime('%b %d, %H:%M') }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-data">No notifications.</p>
+        {% endif %}
+    </div>
+    
+    <div class="section-card">
+        <div class="section-header">
+            <h3><i class="fas fa-comment-dots"></i> My Complaints</h3>
+            <a href="{{ url_for('complaints.index') }}" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        <a href="{{ url_for('complaints.new') }}" class="quick-link" style="display: block; text-align: center;">
+            <i class="fas fa-plus-circle"></i> Submit New Complaint
+        </a>
+    </div>
+</div>
+
+<div class="quick-links">
+    <a href="{{ url_for('attendance.index') }}" class="quick-link">
+        <i class="fas fa-calendar-check"></i>
+        <span>My Attendance</span>
+    </a>
+    <a href="{{ url_for('assessment.index') }}" class="quick-link">
+        <i class="fas fa-chart-bar"></i>
+        <span>My Assessments</span>
+    </a>
+    <a href="{{ url_for('notifications.index') }}" class="quick-link">
+        <i class="fas fa-bell"></i>
+        <span>Notifications</span>
+    </a>
+    <a href="{{ url_for('complaints.index') }}" class="quick-link">
+        <i class="fas fa-comment-dots"></i>
+        <span>Complaints</span>
+    </a>
+    <a href="{{ url_for('reports.index') }}" class="quick-link">
+        <i class="fas fa-file-alt"></i>
+        <span>Reports</span>
+    </a>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Attendance Chart
+    const attendanceCtx = document.getElementById('attendanceChart').getContext('2d');
+    new Chart(attendanceCtx, {
+        type: 'bar',
+        data: {{ attendance_chart|tojson }},
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, stacked: true }, x: { stacked: true } },
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+    
+    // Performance Chart
+    const performanceCtx = document.getElementById('performanceChart').getContext('2d');
+    new Chart(performanceCtx, {
+        type: 'line',
+        data: {{ performance_chart|tojson }},
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, max: 100 } },
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+    
+    // User dropdown
+    document.getElementById('userAvatar').addEventListener('click', function() {
+        document.getElementById('userDropdown').classList.toggle('show');
+    });
+    
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.user-menu')) {
+            document.getElementById('userDropdown').classList.remove('show');
+        }
+    });
+</script>
+{% endblock %}

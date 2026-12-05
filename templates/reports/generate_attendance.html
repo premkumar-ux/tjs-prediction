@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Generate Attendance Report - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .report-form { background: var(--white); border-radius: 12px; padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); max-width: 800px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
+    .form-group { margin-bottom: 1rem; }
+    .form-label { display: block; font-weight: 600; margin-bottom: 0.5rem; color: var(--tjs-blue); }
+    .form-control, .form-select { width: 100%; padding: 0.75rem; border: 2px solid var(--medium-gray); border-radius: 6px; font-size: 1rem; transition: border-color 0.2s; }
+    .form-control:focus, .form-select:focus { outline: none; border-color: var(--tjs-blue); }
+    .radio-group { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+    .radio-option { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+    .radio-option input { display: none; }
+    .radio-option label { padding: 0.75rem 1.5rem; border: 2px solid var(--medium-gray); border-radius: 8px; cursor: pointer; transition: all 0.2s; font-weight: 500; }
+    .radio-option input:checked + label { background: var(--tjs-blue); border-color: var(--tjs-blue); color: var(--white); }
+    .submit-row { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--medium-gray); }
+    .report-preview { margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--medium-gray); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-file-export"></i> Generate Attendance Report</h2>
+    <p class="subtitle">Create detailed attendance reports for your classes</p>
+</div>
+
+<div class="report-form">
+    <form method="POST" id="reportForm">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Subject</label>
+                <select name="subject_id" class="form-select" required>
+                    <option value="">Select Subject</option>
+                    {% for subj in subjects %}
+                    <option value="{{ subj.id }}">{{ subj.name }} ({{ subj.code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Section</label>
+                <select name="section" class="form-select">
+                    <option value="">All Sections</option>
+                    <option value="A">Section A</option>
+                    <option value="B">Section B</option>
+                    <option value="C">Section C</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">From Date</label>
+                <input type="date" name="start_date" class="form-control" required value="{{ (date.today() - timedelta(days=30)).isoformat() }}">
+            </div>
+            <div class="form-group">
+                <label class="form-label">To Date</label>
+                <input type="date" name="end_date" class="form-control" required value="{{ date.today().isoformat() }}">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Report Type</label>
+            <div class="radio-group">
+                <div class="radio-option">
+                    <input type="radio" name="report_type" value="summary" id="type_summary" checked>
+                    <label for="type_summary"><i class="fas fa-chart-pie"></i> Summary Report</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" name="report_type" value="detailed" id="type_detailed">
+                    <label for="type_detailed"><i class="fas fa-list"></i> Detailed Report</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" name="report_type" value="defaulters" id="type_defaulters">
+                    <label for="type_defaulters"><i class="fas fa-exclamation-triangle"></i> Defaulters List (< 75%)</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="submit-row">
+            <a href="{{ url_for('reports.index') }}" class="btn btn-outline">Cancel</a>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-file-alt"></i> Generate Report</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.getElementById('reportForm').addEventListener('submit', function(e) {
+        const start = new Date(this.start_date.value);
+        const end = new Date(this.end_date.value);
+        
+        if (start > end) {
+            e.preventDefault();
+            alert('Start date must be before end date.');
+            return;
+        }
+    });
+</script>
+{% endblock %}

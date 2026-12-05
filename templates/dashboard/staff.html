@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Staff Dashboard - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .stat-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border-top: 4px solid var(--tjs-blue); }
+    .stat-value { font-size: 2.5rem; font-weight: 700; color: var(--tjs-blue); }
+    .stat-label { color: #666; font-size: 0.9rem; margin-top: 0.25rem; }
+    .activity-item { display: flex; align-items: center; gap: 1rem; padding: 1rem; background: var(--white); border-radius: 8px; margin-bottom: 0.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .activity-icon { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--white); }
+    .activity-icon.attendance { background: var(--tjs-blue); }
+    .activity-icon.assessment { background: var(--success); }
+    .activity-icon.notification { background: var(--warning); }
+    .activity-icon.complaint { background: var(--danger); }
+    .class-row { background: var(--white); padding: 1rem; border-radius: 8px; margin-bottom: 0.5rem; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; }
+    .class-info h4 { margin: 0; color: var(--tjs-blue); }
+    .class-info p { margin: 0.25rem 0 0; color: #666; font-size: 0.9rem; }
+    .class-stats { text-align: right; }
+    .class-stats .percentage { font-size: 1.5rem; font-weight: 700; color: var(--tjs-blue); }
+    .quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 2rem; }
+    .quick-action { background: var(--white); padding: 1.5rem; border-radius: 12px; text-align: center; text-decoration: none; color: var(--tjs-blue); box-shadow: 0 2px 10px rgba(0,0,0,0.05); transition: transform 0.2s; display: flex; flex-direction: column; align-items: center; }
+    .quick-action:hover { transform: translateY(-4px); color: var(--tjs-light-blue); }
+    .quick-action i { font-size: 2rem; margin-bottom: 0.5rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h2>Welcome, {{ staff.user.full_name }}! 👋</h2>
+    <p class="subtitle">{{ staff.employee_id }} | {{ staff.designation }} | {{ staff.department }}</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-value">{{ subjects|length }}</div>
+        <div class="stat-label">Subjects Teaching</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ total_students }}</div>
+        <div class="stat-label">Total Students</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ attendance_today }}</div>
+        <div class="stat-label">Attendance Marked Today</div>
+        <div class="stat-detail">{{ present_today }} present / {{ attendance_today - present_today }} absent</div>
+    </div>
+    <div class="stat-card {% if pending_complaints > 0 %}warning{% endif %}">
+        <div class="stat-value">{{ pending_complaints }}</div>
+        <div class="stat-label">Pending Complaints</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ unread_notifications }}</div>
+        <div class="stat-label">Unread Notifications</div>
+    </div>
+</div>
+
+<div class="section-row">
+    <div class="section-card">
+        <div class="section-header">
+            <h3><i class="fas fa-users"></i> Class Attendance Overview</h3>
+        </div>
+        {% if class_attendance %}
+        <div class="class-list">
+            {% for cls in class_attendance %}
+            <div class="class-row">
+                <div class="class-info">
+                    <h4>{{ cls.subject }} ({{ cls.code }})</h4>
+                    <p>{{ cls.students }} students • {{ cls.total_classes }} sessions</p>
+                </div>
+                <div class="class-stats">
+                    <div class="percentage">{{ cls.percentage }}%</div>
+                    <div class="stat-detail">{{ cls.present }}/{{ cls.total_classes }} present</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-data">No subjects assigned.</p>
+        {% endif %}
+    </div>
+    
+    <div class="section-card">
+        <div class="section-header">
+            <h3><i class="fas fa-calendar-check"></i> Recent Attendance Marked</h3>
+            <a href="{{ url_for('attendance.report') }}" class="btn btn-sm btn-outline">View Reports</a>
+        </div>
+        {% if recent_attendance %}
+        <div class="activity-list">
+            {% for a in recent_attendance %}
+            <div class="activity-item">
+                <div class="activity-icon attendance">
+                    {% if a.status.value == 'present' %}<i class="fas fa-check"></i>
+                    {% elif a.status.value == 'absent' %}<i class="fas fa-times"></i>
+                    {% elif a.status.value == 'late' %}<i class="fas fa-clock"></i>
+                    {% else %}<i class="fas fa-check-circle"></i>{% endif %}
+                </div>
+                <div class="activity-content">
+                    <div class="activity-title">{{ a.student.user.full_name if a.student and a.student.user else 'Unknown' }} ({{ a.student.register_number if a.student else '' }})</div>
+                    <div class="activity-meta">{{ a.subject.name if a.subject else 'Unknown' }} | {{ a.date.strftime('%b %d') }} | {{ a.period.day if a.period else '' }} P{{ a.period.period_number if a.period else '' }} | <span class="status-badge status-{{ a.status.value }}">{{ a.status.value.capitalize() }}</span></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-data">No recent attendance records.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="section-row">
+    <div class="section-card">
+        <div class="section-header">
+            <h3><i class="fas fa-graduation-cap"></i> Recent Assessments</h3>
+            <a href="{{ url_for('assessment.report') }}" class="btn btn-sm btn-outline">View Reports</a>
+        </div>
+        {% if recent_assessments %}
+        <div class="activity-list">
+            {% for a in recent_assessments %}
+            <div class="activity-item">
+                <div class="activity-icon assessment">
+                    <i class="fas {% if a.result.value == 'pass' %}fa-check-circle{% else %}fa-times-circle{% endif %}"></i>
+                </div>
+                <div class="activity-content">
+                    <div class="activity-title">{{ a.exam_name }} - {{ a.subject.name if a.subject else 'Unknown' }}</div>
+                    <div class="activity-meta">{{ a.student.user.full_name if a.student and a.student.user else 'Unknown' }} | {{ a.obtained_marks }}/{{ a.max_marks }} | <span class="status-badge status-{{ a.result.value }}">{{ a.result.value.capitalize() }}</span></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-data">No recent assessments.</p>
+        {% endif %}
+    </div>
+    
+    <div class="section-card">
+        <div class="section-header">
+            <h3><i class="fas fa-comment-dots"></i> Pending Complaints</h3>
+            <a href="{{ url_for('complaints.index') }}" class="btn btn-sm btn-outline">Manage All</a>
+        </div>
+        <p class="no-data">Click "Manage All" to view and resolve complaints assigned to you.</p>
+    </div>
+</div>
+
+<div class="quick-actions">
+    <a href="{{ url_for('attendance.mark') }}" class="quick-action">
+        <i class="fas fa-calendar-plus"></i>
+        <span>Mark Attendance</span>
+    </a>
+    <a href="{{ url_for('assessment.add') }}" class="quick-action">
+        <i class="fas fa-plus-circle"></i>
+        <span>Add Assessment Marks</span>
+    </a>
+    <a href="{{ url_for('reports.generate_attendance_report') }}" class="quick-action">
+        <i class="fas fa-file-export"></i>
+        <span>Generate Attendance Report</span>
+    </a>
+    <a href="{{ url_for('reports.generate_assessment_report') }}" class="quick-action">
+        <i class="fas fa-chart-bar"></i>
+        <span>Generate Assessment Report</span>
+    </a>
+    <a href="{{ url_for('complaints.index') }}" class="quick-action">
+        <i class="fas fa-comment-dots"></i>
+        <span>Manage Complaints</span>
+    </a>
+    <a href="{{ url_for('notifications.index') }}" class="quick-action">
+        <i class="fas fa-bell"></i>
+        <span>View Notifications</span>
+    </a>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.getElementById('userAvatar').addEventListener('click', function() {
+        document.getElementById('userDropdown').classList.toggle('show');
+    });
+    
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.user-menu')) {
+            document.getElementById('userDropdown').classList.remove('show');
+        }
+    });
+</script>
+{% endblock %}

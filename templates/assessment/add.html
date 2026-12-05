@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Add Assessment Marks - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .assessment-form { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .student-table { width: 100%; border-collapse: collapse; }
+    .student-table th, .student-table td { padding: 1rem; text-align: center; border-bottom: 1px solid var(--medium-gray); }
+    .student-table th { background: var(--light-gray); font-weight: 600; color: var(--tjs-blue); position: sticky; top: 0; }
+    .student-table tr:hover { background: var(--light-gray); }
+    .student-info { text-align: left; }
+    .student-name { font-weight: 600; color: var(--tjs-blue); }
+    .marks-input { width: 100px; padding: 0.5rem; border: 2px solid var(--medium-gray); border-radius: 6px; text-align: center; font-size: 1rem; }
+    .marks-input:focus { outline: none; border-color: var(--tjs-blue); }
+    .marks-input.pass { border-color: var(--success); background: #f0fff4; }
+    .marks-input.fail { border-color: var(--danger); background: #fff5f5; }
+    .submit-row { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--medium-gray); }
+    .legend { display: flex; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+    .legend-color { width: 20px; height: 20px; border-radius: 4px; }
+    .percentage-display { font-size: 0.8rem; color: #666; margin-top: 0.25rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-plus-circle"></i> Add Assessment Marks</h2>
+    <p class="subtitle">Enter marks for student assessments</p>
+</div>
+
+<div class="assessment-form">
+    <form method="GET" class="form-grid" id="subjectForm">
+        <div class="form-group">
+            <label class="form-label">Subject</label>
+            <select name="subject_id" class="form-select" required onchange="this.form.submit()">
+                <option value="">Select Subject</option>
+                {% for subj in subjects %}
+                <option value="{{ subj.id }}" {% if subj.id == (request.args.get('subject_id')|int) %}selected{% endif %}>{{ subj.name }} ({{ subj.code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Exam Type</label>
+            <select name="exam_type" class="form-select" required>
+                <option value="Internal">Internal Assessment</option>
+                <option value="Midterm">Midterm Exam</option>
+                <option value="Final">Final Exam</option>
+                <option value="Quiz">Quiz</option>
+                <option value="Assignment">Assignment</option>
+                <option value="Lab">Lab Exam</option>
+            </select>
+        </div>
+    </form>
+
+    {% if request.args.get('subject_id') %}
+    <form method="POST" id="marksForm">
+        <input type="hidden" name="subject_id" value="{{ request.args.get('subject_id') }}">
+        
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">Exam Name</label>
+                <input type="text" name="exam_name" class="form-control" required placeholder="e.g., Internal Assessment 1">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Max Marks</label>
+                <input type="number" name="max_marks" class="form-control" required min="1" max="100" value="50">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Exam Date</label>
+                <input type="date" name="exam_date" class="form-control" required value="{{ today }}">
+            </div>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item"><span class="legend-color" style="background: var(--success);"></span> Pass (≥40%)</div>
+            <div class="legend-item"><span class="legend-color" style="background: var(--danger);"></span> Fail (<40%)</div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="student-table">
+                <thead>
+                    <tr>
+                        <th style="width: 50px;">#</th>
+                        <th style="width: 200px;">Student</th>
+                        <th style="width: 120px;">Reg Number</th>
+                        <th style="width: 150px;">Obtained Marks</th>
+                        <th>Percentage</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in Student.query.filter_by(department=Subject.query.get(request.args.get('subject_id')).department, year=Subject.query.get(request.args.get('subject_id')).year).all() %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td class="student-info">
+                            <div class="student-name">{{ student.user.full_name if student.user else 'Unknown' }}</div>
+                        </td>
+                        <td>{{ student.register_number }}</td>
+                        <td>
+                            <input type="number" name="obtained_{{ student.id }}" class="marks-input" min="0" max="{{ request.form.get('max_marks', 50) }}" placeholder="Enter marks" onchange="updatePercentage(this, {{ request.form.get('max_marks', 50) }})">
+                        </td>
+                        <td>
+                            <div class="percentage-display" id="pct_{{ student.id }}">—</div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="submit-row">
+            <a href="{{ url_for('assessment.index') }}" class="btn btn-outline">Cancel</a>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Marks</button>
+        </div>
+    </form>
+    {% else %}
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle"></i> Please select a subject to continue.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function updatePercentage(input, maxMarks) {
+        const studentId = input.name.split('_')[1];
+        const pctDiv = document.getElementById('pct_' + studentId);
+        const marks = parseFloat(input.value);
+        
+        if (!isNaN(marks) && maxMarks > 0) {
+            const pct = ((marks / maxMarks) * 100).toFixed(1);
+            pctDiv.textContent = pct + '%';
+            input.classList.remove('pass', 'fail');
+            input.classList.add(pct >= 40 ? 'pass' : 'fail');
+        } else {
+            pctDiv.textContent = '—';
+            input.classList.remove('pass', 'fail');
+        }
+    }
+    
+    document.getElementById('marksForm')?.addEventListener('submit', function(e) {
+        const emptyInputs = [];
+        document.querySelectorAll('input[name^="obtained_"]').forEach(input => {
+            if (input.value === '' || input.value === null) {
+                emptyInputs.push(input.name.split('_')[1]);
+            }
+        });
+        
+        if (emptyInputs.length > 0) {
+            if (!confirm(`${emptyInputs.length} student(s) have no marks entered. They will be skipped. Continue?`)) {
+                e.preventDefault();
+            }
+        }
+    });
+</script>
+{% endblock %}

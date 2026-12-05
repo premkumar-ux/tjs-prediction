@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}{{ assignment.title }} - Submissions - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .detail-card { background: var(--white); border-radius: 12px; padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
+    .detail-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--medium-gray); }
+    .detail-title { font-size: 1.5rem; color: var(--tjs-blue); margin: 0; }
+    .detail-meta { display: flex; gap: 2rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .meta-item { background: var(--light-gray); padding: 0.75rem 1.25rem; border-radius: 8px; }
+    .meta-label { font-size: 0.75rem; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+    .meta-value { font-weight: 600; color: var(--tjs-blue); }
+    .detail-description { line-height: 1.8; color: #333; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center; border-top: 4px solid var(--tjs-blue); }
+    .stat-card.submitted { border-top-color: var(--info); }
+    .stat-card.graded { border-top-color: var(--success); }
+    .stat-card.pending { border-top-color: var(--warning); }
+    .stat-value { font-size: 2rem; font-weight: 700; color: var(--tjs-blue); }
+    .stat-label { color: #666; font-size: 0.9rem; margin-top: 0.25rem; }
+    .submission-table { width: 100%; border-collapse: collapse; }
+    .submission-table th, .submission-table td { padding: 1rem; text-align: center; border-bottom: 1px solid var(--medium-gray); }
+    .submission-table th { background: var(--light-gray); font-weight: 600; color: var(--tjs-blue); }
+    .submission-table tr:hover { background: var(--light-gray); }
+    .submission-table td.student-info { text-align: left; }
+    .status-badge { padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; text-transform: capitalize; }
+    .status-pending { background: #fff3cd; color: #856404; }
+    .status-submitted { background: #d1ecf1; color: #0c5460; }
+    .status-late { background: #f8d7da; color: #721c24; }
+    .status-graded { background: #d4edda; color: #155724; }
+    .status-not_submitted { background: #f8d7da; color: #721c24; }
+    .grade-form { display: flex; gap: 0.5rem; align-items: center; justify-content: center; }
+    .grade-input { width: 80px; padding: 0.375rem; border: 1px solid var(--medium-gray); border-radius: 4px; text-align: center; }
+    .grade-input:focus { outline: none; border-color: var(--tjs-blue); }
+    .btn-icon { padding: 0.375rem 0.5rem; font-size: 0.8rem; }
+    .file-link { color: var(--tjs-blue); text-decoration: none; }
+    .file-link:hover { text-decoration: underline; }
+    .empty-state { text-align: center; padding: 3rem; color: #666; }
+    .empty-state i { font-size: 3rem; margin-bottom: 1rem; opacity: 0.5; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h2><i class="fas fa-tasks"></i> {{ assignment.title }}</h2>
+            <p class="subtitle">{{ assignment.subject.name }} ({{ assignment.subject.code }})</p>
+        </div>
+        <a href="{{ url_for('assignments.index') }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Back</a>
+    </div>
+</div>
+
+<div class="detail-card">
+    <div class="detail-header">
+        <h1 class="detail-title">{{ assignment.title }}</h1>
+        <div>
+            <span class="status-badge status-{{ assignment.assignment_type }}">{{ assignment.assignment_type.replace('_', ' ').title() }}</span>
+        </div>
+    </div>
+
+    <div class="detail-meta">
+        <div class="meta-item">
+            <div class="meta-label">Subject</div>
+            <div class="meta-value">{{ assignment.subject.name }} ({{ assignment.subject.code }})</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Assigned Date</div>
+            <div class="meta-value">{{ assignment.assigned_date.strftime('%b %d, %Y') }}</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Due Date</div>
+            <div class="meta-value {% if assignment.is_overdue() %}text-danger{% elif assignment.days_remaining() <= 3 %}text-warning{% endif %}">
+                {{ assignment.due_date.strftime('%b %d, %Y') }}
+                {% if assignment.is_overdue() %} (Overdue){% elif assignment.days_remaining() <= 3 %} (Due Soon){% endif %}
+            </div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Max Marks</div>
+            <div class="meta-value">{{ assignment.max_marks }}</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Weightage</div>
+            <div class="meta-value">{{ assignment.weightage }}x</div>
+        </div>
+        <div class="meta-item">
+            <div class="meta-label">Allowed Files</div>
+            <div class="meta-value">{{ assignment.allowed_file_types }}</div>
+        </div>
+    </div>
+
+    <div class="detail-description">
+        <h4 style="color: var(--tjs-blue); margin-bottom: 1rem;"><i class="fas fa-align-left"></i> Description</h4>
+        <div>{{ assignment.description or 'No description provided.' }}</div>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_students }}</div>
+        <div class="stat-label">Total Students</div>
+    </div>
+    <div class="stat-card submitted">
+        <div class="stat-value">{{ stats.submitted }}</div>
+        <div class="stat-label">Submitted</div>
+    </div>
+    <div class="stat-card graded">
+        <div class="stat-value">{{ stats.graded }}</div>
+        <div class="stat-label">Graded</div>
+    </div>
+    <div class="stat-card pending">
+        <div class="stat-value">{{ stats.pending }}</div>
+        <div class="stat-label">Pending</div>
+    </div>
+</div>
+
+<div class="detail-card">
+    <div class="detail-header">
+        <h3 style="margin: 0; color: var(--tjs-blue);"><i class="fas fa-list"></i> Submissions</h3>
+    </div>
+
+    {% if submissions %}
+    <div class="table-responsive">
+        <table class="submission-table">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Reg Number</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                    <th>File</th>
+                    <th>Grade</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for submission in submissions %}
+                <tr>
+                    <td class="student-info">
+                        <strong>{{ submission.student.user.full_name if submission.student.user else 'Unknown' }}</strong>
+                    </td>
+                    <td>{{ submission.student.register_number }}</td>
+                    <td>
+                        {% if submission.submitted_at %}
+                        {{ submission.submitted_at.strftime('%b %d, %Y %H:%M') }}
+                        {% if submission.is_late %}<br><small class="text-warning">Late</small>{% endif %}
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ submission.status.value }}">{{ submission.status.value.replace('_', ' ').title() }}</span>
+                    </td>
+                    <td>
+                        {% if submission.file_name %}
+                        <a href="{{ url_for('assignments.download_submission', submission_id=submission.id) }}" class="file-link" download>
+                            <i class="fas fa-file"></i> {{ submission.file_name }}
+                        </a>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        {% if submission.status.value == 'graded' and submission.obtained_marks is not none %}
+                        <strong>{{ submission.obtained_marks }}/{{ assignment.max_marks }} ({{ (submission.obtained_marks/assignment.max_marks*100)|round(1) }}%)</strong>
+                        {% else %}
+                        <form method="POST" action="{{ url_for('assignments.grade', submission_id=submission.id) }}" class="grade-form">
+                            <input type="number" name="obtained_marks" class="grade-input" step="0.1" min="0" max="{{ assignment.max_marks }}" placeholder="Marks" required>
+                            <input type="text" name="feedback" class="grade-input" placeholder="Feedback" style="width: 150px;">
+                            <button type="submit" class="btn btn-sm btn-success btn-icon"><i class="fas fa-check"></i></button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if submission.content %}
+                        <button class="btn btn-sm btn-outline btn-icon" onclick="viewContent({{ submission.id }})" title="View Content">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                        {% endif %}
+                        {% if submission.file_path %}
+                        <a href="{{ url_for('assignments.download_submission', submission_id=submission.id) }}" class="btn btn-sm btn-outline btn-icon" download title="Download">
+                            <i class="fas fa-download"></i>
+                        </a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% set not_submitted = stats.total_students - stats.submitted %}
+    {% if not_submitted > 0 %}
+    <div style="margin-top: 1.5rem; padding: 1rem; background: #fff3cd; border-radius: 8px; border-left: 4px solid var(--warning);">
+        <strong>{{ not_submitted }} student(s) have not submitted yet.</strong>
+        <a href="{{ url_for('notifications.index') }}" class="btn btn-sm btn-warning ml-2">Notify Students</a>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-inbox"></i>
+        <h4>No Submissions Yet</h4>
+        <p class="text-muted">Students haven't submitted this assignment yet.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal for viewing submission content -->
+<div id="contentModal" class="modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background: var(--white); border-radius: 12px; padding: 2rem; max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="margin: 0; color: var(--tjs-blue);" id="modalTitle"></h3>
+            <button onclick="closeModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #666;">&times;</button>
+        </div>
+        <div id="modalContent" style="white-space: pre-wrap; line-height: 1.6;"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function viewContent(submissionId) {
+        // In a real app, fetch from server. For now, we'd need to pass content via data attribute
+        alert('View content feature - would fetch submission content from server');
+    }
+    
+    function closeModal() {
+        document.getElementById('contentModal').style.display = 'none';
+    }
+    
+    document.getElementById('contentModal').addEventListener('click', function(e) {
+        if (e.target === this) closeModal();
+    });
+</script>
+{% endblock %}

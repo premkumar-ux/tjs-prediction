@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Assessment Report - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .chart-container { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); height: 350px; margin-bottom: 2rem; }
+    .report-header { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
+    .assessment-table { width: 100%; border-collapse: collapse; }
+    .assessment-table th, .assessment-table td { padding: 1rem; text-align: center; border-bottom: 1px solid var(--medium-gray); }
+    .assessment-table th { background: var(--light-gray); font-weight: 600; color: var(--tjs-blue); }
+    .score-bar { height: 8px; background: var(--medium-gray); border-radius: 4px; overflow: hidden; }
+    .score-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+    .subject-section { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
+    .subject-title { color: var(--tjs-blue); margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--medium-gray); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-file-alt"></i> Assessment Report</h2>
+    <p class="subtitle">Detailed performance analysis</p>
+</div>
+
+<div class="report-header">
+    <h3 class="report-title">Performance Overview</h3>
+    <div class="report-meta">
+        <strong>Student:</strong> {{ student.user.full_name }} ({{ student.register_number }}) | 
+        <strong>Department:</strong> {{ student.department }} - Year {{ student.year }} {{ student.section }}
+    </div>
+</div>
+
+<div class="charts-row">
+    <div class="chart-container">
+        <h3><i class="fas fa-chart-bar"></i> Subject-wise Scores</h3>
+        <canvas id="subjectChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h3><i class="fas fa-chart-line"></i> Exam Type Performance</h3>
+        <canvas id="examTypeChart"></canvas>
+    </div>
+</div>
+
+<div class="subject-section">
+    <h3 class="subject-title"><i class="fas fa-history"></i> All Assessments</h3>
+    <div class="table-responsive">
+        <table class="assessment-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Subject</th>
+                    <th>Exam Type</th>
+                    <th>Exam Name</th>
+                    <th>Score</th>
+                    <th>Percentage</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in assessments %}
+                <tr>
+                    <td>{{ a.exam_date.strftime('%b %d, %Y') }}</td>
+                    <td>{{ a.subject.name if a.subject else 'Unknown' }}</td>
+                    <td>{{ a.exam_type }}</td>
+                    <td>{{ a.exam_name }}</td>
+                    <td>{{ a.obtained_marks }}/{{ a.max_marks }}</td>
+                    <td>
+                        <div class="score-bar" style="max-width: 150px;">
+                            <div class="score-fill {% if a.percentage() >= 75 %}bg-success{% elif a.percentage() >= 50 %}bg-warning{% else %}bg-danger{% endif %}" style="width: {{ a.percentage() }}%"></div>
+                        </div>
+                        <small>{{ a.percentage() }}%</small>
+                    </td>
+                    <td><span class="status-badge status-{{ a.result.value }}">{{ a.result.value.capitalize() }}</span></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center py-4">No assessment records found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Subject Chart
+    const subjectData = {{ chart_data.by_subject|tojson }};
+    const subjectLabels = [...new Set(Object.values(subjectData).flatMap(d => d.labels))];
+    const subjectDatasets = Object.entries(subjectData).map(([subject, data], i) => {
+        const colors = ['#1e3a5f', '#2d5a8a', '#c8a642', '#28a745', '#17a2b8', '#ffc107'];
+        return {
+            label: subject,
+            data: data.labels.map((label, idx) => {
+                const obtained = data.obtained[idx];
+                const max = data.max[idx];
+                return max > 0 ? ((obtained / max) * 100).toFixed(1) : 0;
+            }),
+            borderColor: colors[i % colors.length],
+            backgroundColor: colors[i % colors.length] + '33',
+            fill: false,
+            tension: 0.1
+        };
+    });
+    
+    new Chart(document.getElementById('subjectChart').getContext('2d'), {
+        type: 'line',
+        data: { labels: subjectLabels, datasets: subjectDatasets },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { position: 'bottom' } } }
+    });
+    
+    // Exam Type Chart
+    const examTypeData = {{ chart_data.by_exam_type|tojson }};
+    const examTypeLabels = [...new Set(Object.values(examTypeData).flatMap(d => d.labels))];
+    const examTypeDatasets = Object.entries(examTypeData).map(([type, data], i) => {
+        const colors = ['#1e3a5f', '#2d5a8a', '#c8a642', '#28a745', '#17a2b8', '#ffc107'];
+        return {
+            label: type,
+            data: data.labels.map((label, idx) => {
+                const obtained = data.obtained[idx];
+                const max = data.max[idx];
+                return max > 0 ? ((obtained / max) * 100).toFixed(1) : 0;
+            }),
+            backgroundColor: colors[i % colors.length],
+            borderColor: colors[i % colors.length],
+            borderWidth: 1
+        };
+    });
+    
+    new Chart(document.getElementById('examTypeChart').getContext('2d'), {
+        type: 'bar',
+        data: { labels: examTypeLabels, datasets: examTypeDatasets },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', scales: { x: { beginAtZero: true, max: 100 } }, plugins: { legend: { position: 'bottom' } } }
+    });
+</script>
+{% endblock %}

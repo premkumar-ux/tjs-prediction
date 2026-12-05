@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}My Assignments - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .assignment-section { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--medium-gray); }
+    .section-title { color: var(--tjs-blue); margin: 0; }
+    .section-badge { background: var(--light-gray); padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600; color: var(--tjs-blue); }
+    .assignment-card { background: var(--light-gray); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; border-left: 4px solid var(--tjs-blue); transition: all 0.2s; }
+    .assignment-card:hover { transform: translateX(4px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .assignment-card.overdue { border-left-color: var(--danger); background: #fff5f5; }
+    .assignment-card.submitted { border-left-color: var(--info); }
+    .assignment-card.graded { border-left-color: var(--success); }
+    .assignment-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; }
+    .assignment-title { font-weight: 600; color: var(--tjs-blue); margin: 0; flex: 1; }
+    .assignment-due { font-size: 0.85rem; padding: 0.25rem 0.75rem; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+    .due-soon { background: #fff3cd; color: #856404; }
+    .due-overdue { background: #f8d7da; color: #721c24; }
+    .due-normal { background: #d1ecf1; color: #0c5460; }
+    .assignment-meta { display: flex; gap: 1.5rem; font-size: 0.85rem; color: #666; margin-bottom: 0.75rem; flex-wrap: wrap; }
+    .assignment-description { color: #333; line-height: 1.6; margin-bottom: 1rem; }
+    .assignment-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 0.75rem; border-top: 1px solid var(--medium-gray); }
+    .assignment-actions { display: flex; gap: 0.5rem; }
+    .btn-sm { padding: 0.375rem 0.75rem; font-size: 0.85rem; }
+    .status-badge { padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; text-transform: capitalize; }
+    .status-pending { background: #fff3cd; color: #856404; }
+    .status-submitted { background: #d1ecf1; color: #0c5460; }
+    .status-late { background: #f8d7da; color: #721c24; }
+    .status-graded { background: #d4edda; color: #155724; }
+    .status-not_submitted { background: #f8d7da; color: #721c24; }
+    .empty-state { text-align: center; padding: 3rem; color: #666; }
+    .empty-state i { font-size: 3rem; margin-bottom: 1rem; opacity: 0.5; }
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat-card { background: var(--white); border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center; border-top: 4px solid var(--tjs-blue); }
+    .stat-card.pending { border-top-color: var(--warning); }
+    .stat-card.overdue { border-top-color: var(--danger); }
+    .stat-card.submitted { border-top-color: var(--info); }
+    .stat-card.graded { border-top-color: var(--success); }
+    .stat-value { font-size: 2rem; font-weight: 700; color: var(--tjs-blue); }
+    .stat-label { color: #666; font-size: 0.9rem; margin-top: 0.25rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-tasks"></i> My Assignments</h2>
+    <p class="subtitle">Track and submit your curriculum assignments</p>
+</div>
+
+<div class="stats-row">
+    <div class="stat-card pending">
+        <div class="stat-value">{{ pending|length }}</div>
+        <div class="stat-label">Pending</div>
+    </div>
+    <div class="stat-card overdue">
+        <div class="stat-value">{{ overdue|length }}</div>
+        <div class="stat-label">Overdue</div>
+    </div>
+    <div class="stat-card submitted">
+        <div class="stat-value">{{ submitted|length }}</div>
+        <div class="stat-label">Submitted</div>
+    </div>
+</div>
+
+{% if pending %}
+<div class="assignment-section">
+    <div class="section-header">
+        <h3 class="section-title"><i class="fas fa-clock"></i> Pending Assignments</h3>
+        <span class="section-badge">{{ pending|length }} assignment{{ 's' if pending|length != 1 else '' }}</span>
+    </div>
+    {% for assignment, submission in pending %}
+    <div class="assignment-card {% if assignment.is_overdue() %}overdue{% endif %}">
+        <div class="assignment-header">
+            <h4 class="assignment-title">{{ assignment.title }}</h4>
+            <span class="assignment-due {% if assignment.is_overdue() %}due-overdue{% elif assignment.days_remaining() <= 3 %}due-soon{% else %}due-normal{% endif %}">
+                {% if assignment.is_overdue() %}
+                    Overdue by {{ assignment.days_remaining() * -1 }} day{{ 's' if assignment.days_remaining() * -1 != 1 else '' }}
+                {% else %}
+                    Due in {{ assignment.days_remaining() }} day{{ 's' if assignment.days_remaining() != 1 else '' }}
+                {% endif %}
+            </span>
+        </div>
+        <div class="assignment-meta">
+            <span><i class="fas fa-book"></i> {{ assignment.subject.name }} ({{ assignment.subject.code }})</span>
+            <span><i class="fas fa-tag"></i> {{ assignment.assignment_type.replace('_', ' ').title() }}</span>
+            <span><i class="fas fa-star"></i> {{ assignment.max_marks }} marks</span>
+            <span><i class="fas fa-calendar"></i> Assigned: {{ assignment.assigned_date.strftime('%b %d, %Y') }}</span>
+        </div>
+        <div class="assignment-description">{{ assignment.description or 'No description provided.' }}</div>
+        <div class="assignment-footer">
+            <div>
+                <span class="status-badge status-pending">Pending</span>
+            </div>
+            <div class="assignment-actions">
+                <a href="{{ url_for('assignments.view', assignment_id=assignment.id) }}" class="btn btn-sm btn-outline">View Details</a>
+                <a href="{{ url_for('assignments.submit', assignment_id=assignment.id) }}" class="btn btn-sm btn-primary">Submit</a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if overdue %}
+<div class="assignment-section">
+    <div class="section-header">
+        <h3 class="section-title"><i class="fas fa-exclamation-triangle"></i> Overdue Assignments</h3>
+        <span class="section-badge">{{ overdue|length }} assignment{{ 's' if overdue|length != 1 else '' }}</span>
+    </div>
+    {% for assignment, submission in overdue %}
+    <div class="assignment-card overdue">
+        <div class="assignment-header">
+            <h4 class="assignment-title">{{ assignment.title }}</h4>
+            <span class="assignment-due due-overdue">Overdue by {{ assignment.days_remaining() * -1 }} day{{ 's' if assignment.days_remaining() * -1 != 1 else '' }}</span>
+        </div>
+        <div class="assignment-meta">
+            <span><i class="fas fa-book"></i> {{ assignment.subject.name }} ({{ assignment.subject.code }})</span>
+            <span><i class="fas fa-tag"></i> {{ assignment.assignment_type.replace('_', ' ').title() }}</span>
+            <span><i class="fas fa-star"></i> {{ assignment.max_marks }} marks</span>
+        </div>
+        <div class="assignment-description">{{ assignment.description or 'No description provided.' }}</div>
+        <div class="assignment-footer">
+            <div>
+                <span class="status-badge status-not_submitted">Not Submitted</span>
+            </div>
+            <div class="assignment-actions">
+                <a href="{{ url_for('assignments.submit', assignment_id=assignment.id) }}" class="btn btn-sm btn-warning">Submit Late</a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if submitted %}
+<div class="assignment-section">
+    <div class="section-header">
+        <h3 class="section-title"><i class="fas fa-check-circle"></i> Submitted & Graded</h3>
+        <span class="section-badge">{{ submitted|length }} assignment{{ 's' if submitted|length != 1 else '' }}</span>
+    </div>
+    {% for assignment, submission in submitted %}
+    <div class="assignment-card {% if submission.status.value == 'graded' %}graded{% else %}submitted{% endif %}">
+        <div class="assignment-header">
+            <h4 class="assignment-title">{{ assignment.title }}</h4>
+            <span class="assignment-due due-normal">Due: {{ assignment.due_date.strftime('%b %d, %Y') }}</span>
+        </div>
+        <div class="assignment-meta">
+            <span><i class="fas fa-book"></i> {{ assignment.subject.name }} ({{ assignment.subject.code }})</span>
+            <span><i class="fas fa-tag"></i> {{ assignment.assignment_type.replace('_', ' ').title() }}</span>
+            <span><i class="fas fa-star"></i> {{ assignment.max_marks }} marks</span>
+            <span><i class="fas fa-calendar"></i> Submitted: {{ submission.submitted_at.strftime('%b %d, %Y %H:%M') }}</span>
+        </div>
+        <div class="assignment-footer">
+            <div>
+                <span class="status-badge status-{{ submission.status.value }}">{{ submission.status.value.replace('_', ' ').title() }}{% if submission.is_late %} (Late){% endif %}</span>
+            </div>
+            <div class="assignment-actions">
+                <a href="{{ url_for('assignments.view', assignment_id=assignment.id) }}" class="btn btn-sm btn-outline">View Details</a>
+                {% if submission.status.value != 'graded' %}
+                <a href="{{ url_for('assignments.submit', assignment_id=assignment.id) }}" class="btn btn-sm btn-outline">Resubmit</a>
+                {% endif %}
+            </div>
+        </div>
+        {% if submission.status.value == 'graded' and submission.obtained_marks is not none %}
+        <div class="assignment-footer" style="margin-top: 1rem; padding-top: 1rem;">
+            <strong>Score: {{ submission.obtained_marks }}/{{ assignment.max_marks }} ({{ (submission.obtained_marks/assignment.max_marks*100)|round(1) }}%)</strong>
+            {% if submission.feedback %}
+            <p class="mt-2"><strong>Feedback:</strong> {{ submission.feedback }}</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if not pending and not overdue and not submitted %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fas fa-tasks"></i>
+        <h4>No Assignments</h4>
+        <p class="text-muted">No assignments assigned for your current semester.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

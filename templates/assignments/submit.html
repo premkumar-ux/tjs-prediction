@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block title %}Submit Assignment - T.J.S. Engineering College{% endblock %}
+
+{% block extra_head %}
+<style>
+    .submit-form { background: var(--white); border-radius: 12px; padding: 2rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); max-width: 800px; }
+    .assignment-summary { background: var(--light-gray); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; }
+    .summary-row { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--medium-gray); }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-label { font-weight: 600; color: var(--tjs-blue); }
+    .summary-value { color: #333; }
+    .due-warning { background: #fff3cd; border: 1px solid #ffeaa7; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 1rem; color: #856404; }
+    .due-warning.overdue { background: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+    .form-group { margin-bottom: 1.5rem; }
+    .form-label { display: block; font-weight: 600; margin-bottom: 0.5rem; color: var(--tjs-blue); }
+    .form-textarea { width: 100%; min-height: 200px; padding: 1rem; border: 2px solid var(--medium-gray); border-radius: 6px; font-size: 1rem; font-family: inherit; resize: vertical; transition: border-color 0.2s; }
+    .form-textarea:focus { outline: none; border-color: var(--tjs-blue); }
+    .file-upload { border: 2px dashed var(--medium-gray); border-radius: 12px; padding: 2rem; text-align: center; transition: all 0.2s; cursor: pointer; }
+    .file-upload:hover, .file-upload.dragover { border-color: var(--tjs-blue); background: #f0f7ff; }
+    .file-upload input { display: none; }
+    .file-upload i { font-size: 3rem; color: var(--tjs-blue); margin-bottom: 1rem; }
+    .file-upload p { color: #666; margin: 0; }
+    .file-preview { margin-top: 1rem; padding: 1rem; background: var(--light-gray); border-radius: 8px; display: flex; align-items: center; gap: 1rem; }
+    .file-preview i { font-size: 2rem; color: var(--tjs-blue); }
+    .file-preview-info { flex: 1; }
+    .file-preview-name { font-weight: 600; color: var(--tjs-blue); }
+    .file-preview-size { font-size: 0.85rem; color: #666; }
+    .file-preview-remove { color: var(--danger); cursor: pointer; padding: 0.5rem; }
+    .submit-row { display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--medium-gray); }
+    .help-text { font-size: 0.85rem; color: #666; margin-top: 0.5rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h2><i class="fas fa-paper-plane"></i> Submit Assignment</h2>
+    <p class="subtitle">{{ assignment.title }}</p>
+</div>
+
+<div class="submit-form">
+    <div class="assignment-summary">
+        <h4 style="color: var(--tjs-blue); margin-bottom: 1rem;"><i class="fas fa-info-circle"></i> Assignment Details</h4>
+        <div class="summary-row">
+            <span class="summary-label">Subject</span>
+            <span class="summary-value">{{ assignment.subject.name }} ({{ assignment.subject.code }})</span>
+        </div>
+        <div class="summary-row">
+            <span class="summary-label">Type</span>
+            <span class="summary-value">{{ assignment.assignment_type.replace('_', ' ').title() }}</span>
+        </div>
+        <div class="summary-row">
+            <span class="summary-label">Max Marks</span>
+            <span class="summary-value">{{ assignment.max_marks }}</span>
+        </div>
+        <div class="summary-row">
+            <span class="summary-label">Due Date</span>
+            <span class="summary-value {% if assignment.is_overdue() %}text-danger{% elif assignment.days_remaining() <= 3 %}text-warning{% endif %}">
+                {{ assignment.due_date.strftime('%b %d, %Y') }}
+                {% if assignment.is_overdue() %} (Overdue by {{ assignment.days_remaining() * -1 }} day{{ 's' if assignment.days_remaining() * -1 != 1 else '' }}){% elif assignment.days_remaining() <= 3 %} (Due in {{ assignment.days_remaining() }} day{{ 's' if assignment.days_remaining() != 1 else '' }}){% endif %}
+            </span>
+        </div>
+    </div>
+
+    {% if assignment.is_overdue() %}
+    <div class="due-warning overdue">
+        <i class="fas fa-exclamation-triangle"></i>
+        <div>
+            <strong>Late Submission!</strong> This assignment was due on {{ assignment.due_date.strftime('%b %d, %Y') }}. Your submission will be marked as late.
+        </div>
+    </div>
+    {% elif assignment.days_remaining() <= 3 %}
+    <div class="due-warning">
+        <i class="fas fa-clock"></i>
+        <div>
+            <strong>Due Soon!</strong> This assignment is due in {{ assignment.days_remaining() }} day{{ 's' if assignment.days_remaining() != 1 else '' }} ({{ assignment.due_date.strftime('%b %d, %Y') }}).
+        </div>
+    </div>
+    {% endif %}
+
+    {% if existing and existing.status in ['submitted', 'late', 'graded'] %}
+    <div style="background: #d4edda; border: 1px solid #c3e6cb; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
+        <strong>Previous Submission:</strong> You submitted on {{ existing.submitted_at.strftime('%b %d, %Y %H:%M') }}. 
+        Status: <span class="status-badge status-{{ existing.status.value }}">{{ existing.status.value.replace('_', ' ').title() }}</span>.
+        {% if existing.status.value == 'graded' and existing.obtained_marks is not none %}
+        Grade: {{ existing.obtained_marks }}/{{ assignment.max_marks }} ({{ (existing.obtained_marks/assignment.max_marks*100)|round(1) }}%).
+        {% endif %}
+        Submitting again will replace your previous submission.
+    </div>
+    {% endif %}
+
+    <form method="POST" id="submitForm" enctype="multipart/form-data">
+        <div class="form-group">
+            <label class="form-label"><i class="fas fa-edit"></i> Text Content (Optional)</label>
+            <textarea name="content" class="form-textarea" placeholder="Enter your assignment content here... You can also upload a file below.">{{ existing.content if existing else '' }}</textarea>
+            <div class="help-text">You can provide text content, upload a file, or both.</div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label"><i class="fas fa-file-upload"></i> File Upload (Optional)</label>
+            <div class="file-upload" id="fileUpload" onclick="document.getElementById('fileInput').click()">
+                <input type="file" id="fileInput" name="file" accept="{{ assignment.allowed_file_types.replace(',', ',.') }}">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <p>Click or drag & drop to upload<br><small>Allowed: {{ assignment.allowed_file_types }} | Max: {{ assignment.max_file_size_mb }}MB</small></p>
+            </div>
+            <div class="file-preview" id="filePreview" style="display: none;">
+                <i class="fas fa-file"></i>
+                <div class="file-preview-info">
+                    <div class="file-preview-name" id="filePreviewName"></div>
+                    <div class="file-preview-size" id="filePreviewSize"></div>
+                </div>
+                <button type="button" class="file-preview-remove" onclick="removeFile()" title="Remove file">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="submit-row">
+            <a href="{{ url_for('assignments.view', assignment_id=assignment.id) }}" class="btn btn-outline">Cancel</a>
+            <button type="submit" class="btn btn-primary btn-lg"><i class="fas fa-paper-plane"></i> Submit Assignment</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const fileUpload = document.getElementById('fileUpload');
+    const filePreview = document.getElementById('filePreview');
+    const filePreviewName = document.getElementById('filePreviewName');
+    const filePreviewSize = document.getElementById('filePreviewSize');
+
+    fileInput.addEventListener('change', handleFileSelect);
+    
+    fileUpload.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        fileUpload.classList.add('dragover');
+    });
+    
+    fileUpload.addEventListener('dragleave', () => {
+        fileUpload.classList.remove('dragover');
+    });
+    
+    fileUpload.addEventListener('drop', (e) => {
+        e.preventDefault();
+        fileUpload.classList.remove('dragover');
+        if (e.dataTransfer.files.length) {
+            fileInput.files = e.dataTransfer.files;
+            handleFileSelect({ target: fileInput });
+        }
+    });
+
+    function handleFileSelect(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const allowedTypes = '{{ assignment.allowed_file_types }}'.split(',').map(t => t.trim().toLowerCase());
+        const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+        
+        if (!allowedTypes.includes(fileExt.replace('.', '')) && !allowedTypes.includes(fileExt)) {
+            alert('File type not allowed. Allowed types: {{ assignment.allowed_file_types }}');
+            fileInput.value = '';
+            return;
+        }
+
+        const maxSize = {{ assignment.max_file_size_mb }} * 1024 * 1024;
+        if (file.size > maxSize) {
+            alert(`File too large. Maximum size: {{ assignment.max_file_size_mb }}MB`);
+            fileInput.value = '';
+            return;
+        }
+
+        filePreviewName.textContent = file.name;
+        filePreviewSize.textContent = formatFileSize(file.size);
+        filePreview.style.display = 'flex';
+    }
+
+    function removeFile() {
+        fileInput.value = '';
+        filePreview.style.display = 'none';
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    document.getElementById('submitForm').addEventListener('submit', function(e) {
+        const content = document.querySelector('textarea[name="content"]').value.trim();
+        const file = fileInput.files[0];
+        
+        if (!content && !file) {
+            e.preventDefault();
+            alert('Please provide either text content or upload a file.');
+            return;
+        }
+    });
+</script>
+{% endblock %}
