@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Performance Prediction - T.J.S. Engineering College</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="college-header">
+        <div class="header-content">
+            <div class="logo-section">
+                <img src="{{ url_for('static', filename='images/tjs-logo.png') }}" alt="T.J.S. Engineering College Logo" class="college-logo" id="collegeLogo">
+                <div class="logo-placeholder" id="logoPlaceholder" style="display: none;">
+                    <span>🏫</span>
+                </div>
+            </div>
+            <div class="college-info">
+                <h1 class="college-name">{{ college_name }}</h1>
+                <p class="college-tagline">{{ college_tagline }}</p>
+                <p class="college-location">{{ college_location }}</p>
+            </div>
+            <div class="banner-section">
+                <img src="{{ url_for('static', filename='images/tjs-banner.jpg') }}" alt="T.J.S. Engineering College Banner" class="college-banner" id="collegeBanner">
+                <div class="banner-placeholder" id="bannerPlaceholder" style="display: none;">
+                    <span>📸 Add College Banner</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <section class="hero">
+            <h2>Student Performance Prediction System</h2>
+            <p class="subtitle">AI-powered early warning system for student success</p>
+        </section>
+
+        {% if not model_trained %}
+        <section class="card training-section">
+            <h3>🚀 Train Your Model</h3>
+            <p>Upload a CSV dataset with student data to train the prediction model.</p>
+            <div class="file-upload">
+                <input type="file" id="datasetFile" accept=".csv" required>
+                <label for="datasetFile" class="btn btn-primary">Choose CSV File</label>
+                <span id="fileName">No file chosen</span>
+            </div>
+            <p class="help-text">Need sample data? <a href="{{ url_for('sample_data') }}">Download template CSV</a></p>
+            <button id="trainBtn" class="btn btn-success" disabled>Train Model</button>
+            <div id="trainingProgress" class="progress hidden">
+                <div class="progress-bar"></div>
+                <span class="progress-text">Training in progress...</span>
+            </div>
+            <div id="trainingResult" class="result hidden"></div>
+        </section>
+        {% else %}
+        <section class="card prediction-section">
+            <h3>🔮 Predict Student Risk Level</h3>
+            <form id="predictionForm">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="age">Age</label>
+                        <input type="number" id="age" name="age" min="17" max="30" value="20" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="gender">Gender</label>
+                        <select id="gender" name="gender" required>
+                            <option value="0">Male</option>
+                            <option value="1">Female</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="parent_education">Parent Education Level</label>
+                        <select id="parent_education" name="parent_education" required>
+                            <option value="0">High School</option>
+                            <option value="1">Diploma</option>
+                            <option value="2">Bachelor's</option>
+                            <option value="3">Master's+</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="study_hours">Study Hours/Day</label>
+                        <input type="number" id="study_hours" name="study_hours" min="0" max="12" step="0.5" value="3" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="attendance">Attendance %</label>
+                        <input type="number" id="attendance" name="attendance" min="0" max="100" value="75" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="previous_grade">Previous Grade (0-100)</label>
+                        <input type="number" id="previous_grade" name="previous_grade" min="0" max="100" value="70" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="internet_access">Internet Access</label>
+                        <select id="internet_access" name="internet_access" required>
+                            <option value="0">No</option>
+                            <option value="1">Yes</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="extracurricular">Extracurricular Activities</label>
+                        <select id="extracurricular" name="extracurricular" required>
+                            <option value="0">No</option>
+                            <option value="1">Yes</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="family_income">Family Income Level</label>
+                        <select id="family_income" name="family_income" required>
+                            <option value="0">Low</option>
+                            <option value="1">Medium</option>
+                            <option value="2">High</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Predict Risk Level</button>
+            </form>
+            <div id="predictionResult" class="result hidden"></div>
+        </section>
+        {% endif %}
+
+        <section class="card info-section">
+            <h3>📊 About This System</h3>
+            <div class="info-grid">
+                <div class="info-card">
+                    <h4>Risk Levels</h4>
+                    <ul>
+                        <li><span class="risk-low">●</span> Low Risk - On track</li>
+                        <li><span class="risk-medium">●</span> Medium Risk - Needs attention</li>
+                        <li><span class="risk-high">●</span> High Risk - Intervention needed</li>
+                    </ul>
+                </div>
+                <div class="info-card">
+                    <h4>Features Used</h4>
+                    <ul>
+                        <li>Study hours & attendance</li>
+                        <li>Previous academic performance</li>
+                        <li>Socioeconomic factors</li>
+                        <li>Digital access & engagement</li>
+                    </ul>
+                </div>
+                <div class="info-card">
+                    <h4>Model</h4>
+                    <ul>
+                        <li>Random Forest Classifier</li>
+                        <li>100 decision trees</li>
+                        <li>StandardScaler normalization</li>
+                        <li>80/20 train-test split</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="college-footer">
+        <p>&copy; 2026 T.J.S. Engineering College | Student Performance Prediction System</p>
+        <p class="footer-note">Developed as a college project | Powered by Flask & scikit-learn</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

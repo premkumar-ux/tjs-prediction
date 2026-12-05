@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# Flask
+instance/
+.webassets-cache
+
+# Model files
+ml/model.pkl
+ml/scaler.pkl
+
+# Data
+data/*.csv
+!data/sample_student_data.csv
+
+# Uploads
+uploads/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
+
+# Static assets (user-provided)
+static/images/tjs-logo.png
+static/images/tjs-banner.jpg
