@@ -13,8 +13,8 @@ instance/
 .webassets-cache
 
 # Model files
-ml/model.pkl
-ml/scaler.pkl
+# ml/model.pkl
+# ml/scaler.pkl
 
 # Data
 data/*.csv
